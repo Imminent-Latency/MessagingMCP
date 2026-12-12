@@ -16,9 +16,9 @@ Summary of `docs/sending-design.md`, a proposal for two-way messaging. **Not bui
 
 ## Overview
 
-- **Flow**: Claude drafts a reply through a separate drafts connector; the hub stores it in an outbox; Liam approves that exact text in the iPhone app (Face ID, hash-bound); then the message is delivered by the phone route or the hub route. Approval is signed with a Secure Enclave key unlocked by Face ID, not with the device token.
+- **Flow**: Claude drafts a reply through a separate drafts connector; the hub stores it in an outbox; Liam approves that exact text in the iPhone app (Face ID, hash-bound); then the message is delivered by the phone route or the hub route. Approval is signed with a Secure Enclave key, not with the device token. Face ID is a per-network switch, default on: a Face ID key and a tap key, the hub enforces which one each network needs, and changing a switch needs Face ID.
 - **Phone route** (official iOS, no account risk): the Messages compose sheet for iMessage and SMS, the `wa.me` link for one-to-one WhatsApp, and copy-and-open for the other apps.
 - **Hub route** (optional connectors): official APIs where they fit (Discord bot, Instagram professional account), otherwise self-hosted mautrix bridges, which risk the account ([[references/bridges-plan|Bridges Plan]]). Beeper is dropped.
 - **Limits**: no in-place replies to notification captures on iOS; no iMessage sending on the VM without a Mac.
-- **Scopes**: the MCP token stays read-only; a new drafts token can only draft; device tokens may list drafts and report results; a per-phone approval key signs approvals; nothing Claude holds can approve.
+- **Scopes**: the MCP token stays read-only; a new drafts token can only draft; device tokens may list drafts and report results; per-phone approval keys sign approvals; nothing Claude holds can approve.
 - **Decided (12 Dec 2026)**: phone route as the baseline; a separate drafts token; an approval key; APNs push; explore bridges first. Approving on the phone only is assumed, not confirmed. See [[concepts/read-only-by-default|Read-Only by Default]].

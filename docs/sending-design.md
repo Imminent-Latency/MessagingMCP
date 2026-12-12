@@ -19,7 +19,7 @@ notification mirrors) will be limited. The rules from the read-only version stil
 ## How a message goes out
 
 ```
-Claude ──draft_reply──▶ hub outbox ──push / poll──▶ iPhone app: Liam reviews and approves (Face ID)
+Claude ──draft_reply──▶ hub outbox ──push / poll──▶ iPhone app: Liam reviews and approves (tap, or Face ID per network)
  (drafts token)         (pending)                        │
                                                          ├─▶ phone route: the app opens a prefilled
                                                          │   compose screen; Liam taps Send there
@@ -33,9 +33,10 @@ Claude ──draft_reply──▶ hub outbox ──push / poll──▶ iPhone a
 2. The iPhone app gets the draft, by push notification or when it next opens, and shows the real
    recipient (from the store, not from Claude's text), the network, the route and the exact text.
 3. Liam approves or rejects it. Approving signs the draft with an **approval key** that the app keeps
-   in the phone's Secure Enclave and unlocks with Face ID. The signature covers the draft id, network,
-   conversation, a hash of the text and the expiry, so a draft that changes after it is shown cannot
-   be approved, and a stolen device token alone cannot approve anything.
+   in the phone's Secure Enclave. Whether that also needs Face ID is a per-network setting (see
+   "Face ID per network" below). The signature covers the draft id, network, conversation, a hash of
+   the text and the expiry. A draft that changes after it is shown therefore cannot be approved, and a
+   stolen device token alone cannot approve anything.
 4. Delivery happens by one of two routes:
    - **Phone route:** the app opens the network's own compose screen with the text filled in, and
      Liam taps Send. The app reports the outcome (sent, cancelled or failed) where iOS tells it,
@@ -95,12 +96,39 @@ timestamps and error.
 | MCP token (unchanged) | read tools | draft, approve, send |
 | **Drafts token** (new, separate `/mcp/drafts` endpoint) | `draft_reply`, `list_drafts`, `cancel_draft` | read the inbox through this endpoint, approve, send |
 | Device token (per device) | post ingest; **new:** list drafts and report phone-route results | read the inbox, approve |
-| Approval key (per phone, Secure Enclave, Face ID) | sign an approval or rejection for one draft | anything else; the private key never leaves the phone |
+| Approval keys (per phone, Secure Enclave: a tap key and a Face ID key) | sign an approval or rejection for one draft; the Face ID key also signs setting changes | anything else; the private keys never leave the phone |
 
 Device tokens gain read access to the outbox only: drafts are text Claude wrote, not inbox content. The
-hub stores each phone's approval public key, registered once by pairing (for example
+hub stores each phone's two approval public keys, registered once by pairing (for example
 `messagingmcp approver add liam-iphone`, which prints a one-time code the app submits with its public
-key). It verifies every approval signature (ECDSA P-256) before anything is sent.
+keys). It verifies every approval signature (ECDSA P-256) before anything is sent.
+
+**Face ID per network.** Liam can turn the Face ID step on or off for each network from the phone
+app. It is **on by default**.
+
+- **Two keys.** iOS fixes a Secure Enclave key's access rules when the key is created, so the app
+  makes two at pairing:
+  - a **Face ID key**, usable only after Face ID (the current enrolment);
+  - a **tap key**, usable whenever the phone is unlocked, on this device only.
+- **The hub enforces the setting.** For a network with Face ID on, the hub accepts approvals only
+  when they are signed by the Face ID key. With it off, it also accepts the tap key. Either way, every
+  send is signed on Liam's phone after he has seen the draft.
+- **Changing the setting needs Face ID.** The app signs the change with the Face ID key, and the hub
+  rejects any change without that signature. The endpoint takes device credentials only, so the MCP
+  and drafts tokens cannot reach it.
+- **Re-enrolment.** If Liam changes his enrolled faces, the Face ID key stops working by design. The
+  app then re-pairs, which needs `messagingmcp approver add` on the VM again.
+
+**What turning Face ID off gives up:**
+
+- Anyone holding the unlocked phone can approve drafts for that network.
+- Fatigue is more likely: a tap is easy to give without reading. The app should still show the full
+  text and recipient before the button, and should not offer Approve as a notification action, so
+  approval always happens on the review screen.
+- Settings that are on keep their protection even if the tap key is misused, because the hub would
+  refuse a tap-key signature for them.
+- A sensible pattern is Face ID off for low-stakes networks (Discord) and on for ones where a wrong
+  message costs more (LinkedIn, WhatsApp).
 
 **Limits enforced in the hub:**
 
@@ -130,13 +158,16 @@ There is no approve or send tool.
 ## What the iOS app needs
 
 - An outbox screen and a notification for each new draft, showing the recipient, network, route and
-  exact text, with Approve (Face ID) and Reject.
+  exact text, with Approve (a tap, or Face ID where that network's setting is on) and Reject. Approve
+  is offered only on this screen, never as a notification action.
+- A settings screen with a Face ID switch for each network (default on). Changing a switch needs
+  Face ID.
 - For the phone route:
   - the Messages compose sheet for iMessage and SMS;
   - the `wa.me` link for WhatsApp;
   - copy-and-open for the rest.
   It then reports the result.
-- A Secure Enclave key created at pairing, used only behind Face ID to sign approvals.
+- Two Secure Enclave keys created at pairing: a Face ID key and a tap key.
 - Push notifications: the hub calls Apple's push service (APNs) with a key from Liam's Apple
   Developer Program account. The push carries only a draft id; the app fetches the text over the
   tailnet.
@@ -145,8 +176,8 @@ There is no approve or send tool.
 
 1. **Phone route is the baseline**, for every network that has one.
 2. **Separate drafts connector and token.**
-3. **Approval uses its own key** in the phone's Secure Enclave, unlocked by Face ID, not the device
-   ingest token.
+3. **Approval uses its own keys** in the phone's Secure Enclave, not the device ingest token. Face ID
+   is a per-network switch, default on, that only Face ID can change; the hub enforces it.
 4. **APNs push** for new drafts; Liam has the Apple Developer Program.
 5. **Explore bridges first** for the hub route; Liam accepts the ban risk. Self-hosted mautrix bridges
    on his own Matrix homeserver, no Beeper account: see [bridges-plan.md](bridges-plan.md).

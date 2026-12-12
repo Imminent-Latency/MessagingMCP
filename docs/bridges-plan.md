@@ -1,6 +1,7 @@
 # Self-hosted bridges plan (not built)
 
-Status: plan for review, 12 December 2026. Nothing here is set up, and no step has been tried. It is
+Status: plan with Liam's decisions recorded (see the end), 12 December 2026. Nothing here is set up,
+and no step has been tried. It is
 the hub route of [sending-design.md](sending-design.md). Liam has chosen to explore bridges, accepting
 the risk of a ban. He wants his own Matrix homeserver and mautrix bridges, with no Beeper account.
 **Signal stays out:** no Signal bridge, and the hub drops any room bridged from Signal.
@@ -106,9 +107,11 @@ hub sends it. Otherwise it stays on the phone route.
 
 Approving each message by hand also keeps sending at a human pace, which helps with spam detection.
 
-**Duplicates with phone captures:** once a network is bridged, its phone notifications would arrive
-twice. The plan is a hub setting that marks networks as bridged. The ingest endpoint then drops
-companion notifications from those apps, and the app can stop forwarding them.
+**Duplicates with phone captures:** once a network is bridged, its phone notifications arrive as well
+as the bridged messages. Liam has decided to **keep every notification**, because all phone
+notifications are captured anyway ([notification-capture.md](notification-capture.md)). The hub links
+each notification to the bridged message it duplicates, matching on network, conversation or sender,
+text and a time window of a few minutes. Read tools then hide such notifications by default.
 
 ## Where it runs
 
@@ -131,7 +134,7 @@ Backups hold session secrets, so treat them as sensitive.
 1. **VM:** create a Debian VM `bridges`, install Tailscale, and install Docker with the compose
    plugin.
 2. **Homeserver:** run PostgreSQL and Synapse with docker compose.
-   - Pick the permanent `server_name` (see the decisions below).
+   - Set `server_name` to `liamt.dev` (see the decisions below).
    - Turn federation off and open registration only long enough to create Liam's account.
    - Publish it to the tailnet with `tailscale serve`.
 3. **Matrix client:** Element on Liam's phone or laptop, for bridge logins and checks.
@@ -183,17 +186,27 @@ Matrix server.
   `superseded` count.
 - MCP: unchanged read tools. Results show `source: matrix` for bridged messages.
 
-## Decisions for Liam
+## Decisions (12 December 2026)
 
-1. **Homeserver:** Synapse with PostgreSQL (recommended) or continuwuity.
-2. **`server_name`:** it is permanent and appears in every Matrix ID. Use a domain he owns (works even
-   with federation off, and keeps the option to federate later) or a tailnet-only name.
-3. **Separate `bridges` VM** (recommended) or the same VM as the hub.
-4. **Order of networks.** Suggest starting with the one he would mind least losing. Instagram or
-   Messenger teach the most about risk; LinkedIn goes last.
-5. **History backfill:** how far back to sync on first login. More history means more traffic that
-   looks automated.
-6. **Drop phone notification captures** for bridged networks (recommended), or keep both and let the
-   hub deduplicate.
-7. **Google Messages:** skip, unless he has an Android phone for SMS or RCS.
-8. **Hub as a Matrix client** (recommended) or as an appservice.
+Relayed from a call with Liam:
+
+1. **Synapse with PostgreSQL.**
+2. **`server_name`: `liamt.dev`**, his own domain, "for now", with the server itself on a `matrix.`
+   subdomain.
+   - **Caution: `server_name` cannot be changed later.** It is part of every Matrix ID
+     (`@liam:liamt.dev`) and of the bridges' ghost users. Changing it means a new homeserver, new IDs
+     and logging in to every bridge again. Pick it as if it were final.
+   - With federation off, the matrix subdomain only has to resolve for Liam's clients and the hub. One
+     option is to keep it on the tailnet: point clients and the hub at the bridges VM's
+     `tailscale serve` address. The other is a public DNS name with a certificate from a DNS-01
+     challenge.
+   - A `.well-known/matrix/client` file on `liamt.dev` would let Element find the server
+     automatically, but it publishes that address. Entering the homeserver URL by hand avoids that.
+3. **A separate `bridges` VM at home.**
+4. **Order: Discord first, LinkedIn last.** The ones in between are to be decided as each settles.
+5. **Backfill only a few days** of history on first login.
+6. **Keep phone notifications** for bridged networks; the hub marks them as duplicates of the bridged
+   messages (see above).
+7. **Skip Google Messages**, since it needs an Android phone.
+8. **The hub connects to Synapse as a normal Matrix client.**
+9. **Approvals happen on the phone only** (recorded in [sending-design.md](sending-design.md)).

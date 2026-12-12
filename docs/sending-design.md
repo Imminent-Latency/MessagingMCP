@@ -234,4 +234,4 @@ There is no approve tool, and no tool can change approval levels.
 4. **APNs push** for new drafts; Liam has the Apple Developer Program.
 5. **Explore bridges first** for the hub route; Liam accepts the ban risk. Self-hosted mautrix bridges
    on his own Matrix homeserver, no Beeper account: see [bridges-plan.md](bridges-plan.md).
-6. Not yet confirmed: **approval on the phone only** for now; a tailnet web page could come later.
+6. **Approval on the phone only**, confirmed by Liam. There is no web approval page.

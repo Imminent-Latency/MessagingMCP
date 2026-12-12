@@ -21,4 +21,4 @@ Summary of `docs/sending-design.md`, a proposal for two-way messaging. **Not bui
 - **Hub route** (optional connectors): official APIs where they fit (Discord bot, Instagram professional account), otherwise self-hosted mautrix bridges, which risk the account ([[references/bridges-plan|Bridges Plan]]). Beeper is dropped.
 - **Limits**: no in-place replies to notification captures on iOS; no iMessage sending on the VM without a Mac.
 - **Scopes**: the MCP token stays read-only; a new drafts token drafts, and sends directly where a network's level is no phone approval; device tokens may list drafts and report results; per-phone approval keys sign approvals; nothing Claude holds can approve.
-- **Decided (12 Dec 2026)**: phone route as the baseline; a separate drafts token; an approval key; APNs push; explore bridges first. Approving on the phone only is assumed, not confirmed. See [[concepts/read-only-by-default|Read-Only by Default]].
+- **Decided (12 Dec 2026)**: phone route as the baseline; a separate drafts token; an approval key; APNs push; explore bridges first. Approval on the phone only (confirmed). See [[concepts/read-only-by-default|Read-Only by Default]].

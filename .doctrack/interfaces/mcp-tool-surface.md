@@ -36,13 +36,15 @@ classDiagram
 | `get_conversation` | read-only | oldest first; page with before_id |
 | `search_messages` | read-only | prefix match on all words, newest first |
 
-Messages come back with id, network, kind, chat id and name, from (me, a name or a handle), sender handle, ISO time and body.
+Messages come back with id, network, kind, chat id and name, from (me, a name or a handle), sender handle, ISO time, via_device and body.
+
+Transports: Streamable HTTP at `/mcp` (stateless, JSON responses, MCP token) and stdio via the `mcp` command.
 
 ## Implementors
 - [[features/mcp-server|MCP Server]]
 
 ## Consumers
-- Claude Desktop and Claude Code, launched as a stdio server ([[guides/deployment|Deployment Guide]])
+- Claude Code (HTTP), Claude Desktop (through the mcp-remote bridge), anything on the VM (stdio) — see [[guides/deployment|Deployment Guide]]
 
 ## Validation rules
 - Every tool is closed-world (openWorldHint false).

@@ -1,9 +1,11 @@
-# Capturing what only the iPhone sees
+# Capturing messages and notifications from the iPhone
 
-The Mac reads iMessage, and SMS too if **Text Message Forwarding** is on
-(iPhone: Settings > Apps > Messages > Text Message Forwarding). That covers most of what the
-companion was meant for. This page covers the rest, and what iOS does and does not allow.
+The hub runs on a Linux VM, so the iPhone is now the only source: everything reaches the hub through
+the ingest API in docs/companion-protocol.md. This page covers what iOS does and does not allow.
 Nothing here has been tested on a device yet; treat the iOS details as things to verify.
+
+(An earlier version read iMessage directly from a Mac's Messages database. It was removed for now
+and is kept on the `claude/mac-hub` branch, to be brought back if a Mac source is wanted again.)
 
 ## What iOS allows
 
@@ -17,21 +19,20 @@ Nothing here has been tested on a device yet; treat the iOS details as things to
   Apple Notification Center Service (ANCS) lets a paired Bluetooth LE device subscribe to all
   notifications the phone shows, with app id, title and preview text. A small always-on device near
   the phone (Raspberry Pi, ESP32) could act as that accessory and relay notifications to the hub.
-  This is the only route found for other apps' notifications on an iPhone. Whether the Mac itself
-  can act as the ANCS accessory has not been checked.
+  This is the only route found for other apps' notifications on an iPhone. The VM cannot be the
+  accessory, since it has no Bluetooth radio near the phone; whether a Mac could has not been checked.
 
 ## Option 1: Shortcuts automation (no code)
 
-Covers SMS and iMessage when the Mac is not signed in to Messages or forwarding is off.
+Covers SMS and iMessage. Useful before the app exists, or alongside it.
 
-1. On the Mac, start the hub with the endpoint on its Tailscale address:
-   `messagingmcp daemon --ingest --host <mac-tailscale-ip>`. Install Tailscale on the iPhone too.
-2. Get the token: `messagingmcp token`.
+1. Set up the hub on the VM (docs/vm-setup.md) and install Tailscale on the iPhone.
+2. On the VM, get the token: `messagingmcp token ingest`.
 3. On the iPhone, open Shortcuts > Automation > New Automation > **Message**. Choose the senders or
    text to match (check whether your iOS version allows "any sender"), and set it to
    **Run Immediately**.
 4. Add the action **Get Contents of URL**:
-   - URL: `http://<mac-tailscale-ip>:8765/v1/ingest`
+   - URL: `http://hub:8765/v1/ingest` (the VM's Tailscale name)
    - Method: POST
    - Headers: `Authorization` = `Bearer <token>`
    - Request Body: JSON, with fields `network` = `sms`, `sender` = Shortcut Input's sender,
@@ -41,11 +42,11 @@ Covers SMS and iMessage when the Mac is not signed in to Messages or forwarding 
 
 Keep the token out of shared or synced shortcuts.
 
-## Option 2: native companion app
+## Option 2: native companion app (IosMessagingHub)
 
 A SwiftUI app adds value over Option 1 only if it does one of these:
 
-- **Pairing and settings:** scan a QR code from the Mac with the hub address and token, store the
+- **Pairing and settings:** enter or scan a QR code with the hub address and token, store the
   token in the Keychain, and show whether the hub is reachable.
 - **App Intents:** expose a "Send to Hub" action so Shortcuts automations call the app instead of
   holding the token in each shortcut.

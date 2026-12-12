@@ -16,9 +16,8 @@ Summary of `README.md`, the human entry point for the repository.
 
 ## Overview
 
-- **Purpose**: a hub on the user's Mac collects messages into a local SQLite store and serves them to Claude over MCP so Claude can act as a single point of contact for daily messages.
-- **Scope of v0.1**: read-only. Claude can list, search and read; nothing can be sent. Sending is planned behind a draft-and-confirm step (see [[decisions/ship-read-only-first|Ship Read-Only First]]).
-- **Sources today**: iMessage, SMS and RCS from the Messages database ([[features/imessage-source|iMessage Source]]) and anything a companion device posts ([[features/companion-ingest|Companion Ingest]]). Signal is excluded on purpose ([[decisions/drop-signal-at-ingest|Drop Signal at Ingest]]).
-- **Setup**: build and test from the hub folder, run the daemon, grant Full Disk Access, register the MCP server with Claude Desktop or Claude Code. Procedures live in [[guides/deployment|Deployment Guide]] and [[guides/development|Development Guide]].
-- **Tools and configuration**: the tool table mirrors [[interfaces/mcp-tool-surface|MCP Tool Surface]]; environment variables are handled by [[components/hub-runtime/configuration|Configuration]].
-- **Status**: tested on Linux against fixture databases only; not yet run on a real Mac.
+- **Purpose**: a hub on a Linux VM in the user's tailnet receives messages and notifications from the IosMessagingHub iPhone app and serves them to Claude over MCP.
+- **Scope**: read-only towards every network; sending is planned as drafts the user confirms ([[decisions/ship-read-only-first|Ship Read-Only First]]).
+- **Sources**: whatever the iPhone app or a Shortcuts automation posts ([[features/companion-ingest|Companion Ingest]]). Signal is excluded ([[decisions/drop-signal-at-ingest|Drop Signal at Ingest]]). The Mac version is parked on the `claude/mac-hub` branch ([[decisions/host-hub-on-linux-vm|Host the Hub on a Linux VM]]).
+- **Commands, tools, configuration**: mirror [[features/hub-runtime|Hub Runtime]], [[interfaces/mcp-tool-surface|MCP Tool Surface]] and [[components/hub-runtime/configuration|Configuration]].
+- **Status**: tested on Linux, not yet deployed on the VM; the iPhone app does not exist yet.

@@ -3,7 +3,6 @@ type: interface
 implementors:
   - message-store
 consumers:
-  - imessage-source
   - companion-ingest
   - mcp-server
 last_updated: "2026-12-12"
@@ -33,6 +32,7 @@ erDiagram
         text kind
         int sent_at
         int ingested_at
+        text device
     }
     STATE {
         text key PK
@@ -42,15 +42,15 @@ erDiagram
 
 - Unique on source and external id; times are Unix milliseconds.
 - `messages_fts` indexes body, sender name and chat name.
-- Known state keys: the chat.db ROWID cursor and Claude's read cursor.
+- Known state key: Claude's read cursor. Stores from the Mac version also hold a chat.db cursor, now unused.
 
 ## Implementors
 - [[features/message-store|Message Store]]
 
 ## Consumers
-- [[features/imessage-source|iMessage Source]] and [[features/companion-ingest|Companion Ingest]] write through `NewMessage`.
+- [[features/companion-ingest|Companion Ingest]] writes through `NewMessage`.
 - [[features/mcp-server|MCP Server]] reads `StoredMessage` and `ConversationSummary`.
 
 ## Validation rules
 - Writers must supply a stable external id ([[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]]).
-- Schema changes must stay additive or ship a migration; existing stores on users' Macs are not rebuilt.
+- Schema changes must be additive and listed in the store's added-columns list, so existing stores upgrade in place.

@@ -3,15 +3,19 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import { Store } from "../src/store.js";
-import { createIngestServer, toStoreMessages, IngestItem } from "../src/ingest-server.js";
-import { tempDir } from "./fixtures.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { createHubServer, toStoreMessages, IngestItem } from "../src/hub-server.js";
+import { isTailscaleAddress } from "../src/cli.js";
+import { tempDir } from "./helpers.js";
 
 const TOKEN = "test-token-abc";
+const MCP_TOKEN = "test-mcp-token-xyz";
 const BLOCK = ["signal", "org.whispersystems"];
 
 async function withServer(fn: (url: string, store: Store) => Promise<void>) {
   const store = new Store(join(tempDir(), "s.sqlite"));
-  const server = createIngestServer({ store, token: TOKEN, blocklist: BLOCK });
+  const server = createHubServer({ store, ingestToken: TOKEN, mcpToken: MCP_TOKEN, blocklist: BLOCK });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address() as AddressInfo;
   try {
@@ -48,7 +52,7 @@ test("accepts single items and batches, deduplicates retries, blocks Signal", as
 
     r = await post(url, {
       items: [
-        { network: "com.linkedin.LinkedIn", kind: "notification", sender_name: "Recruiter", body: "New message" },
+        { network: "com.linkedin.LinkedIn", kind: "notification", sender_name: "Recruiter", body: "New message", device: "liam-iphone" },
         { network: "org.whispersystems.signal", kind: "notification", body: "secret" },
       ],
     });
@@ -59,6 +63,7 @@ test("accepts single items and batches, deduplicates retries, blocks Signal", as
     assert.equal(rows[0].sent_at, Date.parse("2026-12-12T08:00:00Z"));
     assert.equal(rows[1].network, "com.linkedin.linkedin");
     assert.equal(rows[1].kind, "notification");
+    assert.equal(rows[1].device, "liam-iphone");
     assert.ok(!rows.some((m) => m.body === "secret"));
   });
 });
@@ -80,4 +85,46 @@ test("parses numeric timestamps in seconds or milliseconds", () => {
   const { messages } = toStoreMessages(items, BLOCK);
   assert.equal(messages[0].sentAt, 1_765_526_400_000);
   assert.equal(messages[1].sentAt, 1_765_526_400_000);
+});
+
+async function mcpClient(url: string, token: string) {
+  const client = new Client({ name: "test", version: "0" });
+  const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+    requestInit: { headers: { authorization: `Bearer ${token}` } },
+  });
+  await client.connect(transport);
+  return client;
+}
+
+test("serves MCP over HTTP with its own token", async () => {
+  await withServer(async (url) => {
+    await post(url, { network: "sms", sender_name: "Sam", body: "Call me after 5", device: "liam-iphone" });
+    const client = await mcpClient(url, MCP_TOKEN);
+    const { tools } = await client.listTools();
+    assert.ok(tools.some((t) => t.name === "list_new_messages"));
+    const res = (await client.callTool({ name: "list_new_messages", arguments: {} })) as { content: Array<{ text: string }> };
+    const data = JSON.parse(res.content[1].text);
+    assert.equal(data.messages[0].body, "Call me after 5");
+    assert.equal(data.messages[0].via_device, "liam-iphone");
+    await client.close();
+  });
+});
+
+test("keeps the two tokens apart", async () => {
+  await withServer(async (url) => {
+    // The iPhone's ingest token cannot read through /mcp ...
+    await assert.rejects(mcpClient(url, TOKEN));
+    // ... and Claude's MCP token cannot post messages.
+    assert.equal((await post(url, { network: "sms", body: "x" }, MCP_TOKEN)).status, 401);
+    const get = await fetch(`${url}/mcp`, { headers: { authorization: `Bearer ${MCP_TOKEN}` } });
+    assert.equal(get.status, 405);
+  });
+});
+
+test("recognises Tailscale addresses", () => {
+  assert.ok(isTailscaleAddress("100.101.102.103"));
+  assert.ok(isTailscaleAddress("fd7a:115c:a1e0::1"));
+  assert.ok(!isTailscaleAddress("100.63.0.1"));
+  assert.ok(!isTailscaleAddress("192.168.1.20"));
+  assert.ok(!isTailscaleAddress("0.0.0.0"));
 });

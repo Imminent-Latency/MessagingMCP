@@ -10,7 +10,7 @@ tags:
 # Development Guide
 
 ## 1. Requirements
-Node 22.13 or later (for the built-in SQLite module). No native build tools are needed.
+Node 22.13 or later (for the built-in SQLite module). No native build tools are needed. Any OS works.
 
 ## 2. Install and build
 
@@ -20,20 +20,20 @@ npm install
 npm run build
 ```
 
-The TypeScript build writes to the dist folder; tests are compiled alongside the sources.
+The build clears the dist folder first, then compiles sources and tests.
 
 ## 3. Run the tests
 See [[guides/testing|Testing Guide]].
 
-## 4. Run locally without a Mac
-Point the hub at a scratch folder so nothing touches your real data:
+## 4. Run locally
+Point the hub at a scratch folder so nothing touches real data:
 
 ```bash
 export MESSAGINGMCP_HOME=$(mktemp -d)
-node dist/src/cli.js daemon --no-imessage --ingest --port 18765
+node dist/src/cli.js serve --port 18765
 ```
 
-Post a test item with the token from the token command, then read it back with any MCP client running the mcp command.
+Post a test item with the ingest token, then read it back over HTTP MCP with the MCP token, or run the mcp command for stdio.
 
 ## 5. Keep the vault current
 After changing code, run doctrack impact on the changed file, update the notes it lists, and run doctrack validate. See AGENTS.md.

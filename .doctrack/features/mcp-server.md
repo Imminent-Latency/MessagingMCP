@@ -21,24 +21,27 @@ The Model Context Protocol server Claude talks to. It exposes read tools over th
 
 ```mermaid
 flowchart LR
-    Claude[Claude Desktop or Claude Code] -->|stdio| Server[mcp-server]
-    Server -->|optional beforeRead sync| Imessage[imessage-source]
+    Code[Claude Code] -->|HTTP /mcp| Http[hub server]
+    Desktop[Claude Desktop] -->|mcp-remote bridge| Http
+    Http -->|new server per request| Server[mcp-server]
+    Ssh[stdio over SSH] --> Server
     Server -->|queries| Store[message-store]
-    class Server,Imessage,Store internal-link;
+    class Server,Store internal-link;
 ```
 
-Every read result is two text blocks: a fixed warning that message content is third-party data, then the JSON payload ([[concepts/untrusted-message-content|Untrusted Message Content]]).
+- Over HTTP, the [[features/companion-ingest|hub server]] builds a fresh server and stateless transport for every POST, so no per-client state lives in the process.
+- The `mcp` CLI command serves the same tools on stdio.
+- Every read result is two text blocks: a fixed warning that content is third-party data, then JSON ([[concepts/untrusted-message-content|Untrusted Message Content]]). Messages include `via_device`.
 
 ## Key Files
 - `hub/src/mcp-server.ts` — tool registration and result formatting
-- `hub/test/mcp.test.ts` — tool list, annotations, end-to-end tool calls over an in-memory transport
+- `hub/test/mcp.test.ts` — tool list, annotations, end-to-end calls over an in-memory transport (helpers `connect`, `payload`)
 
 ## Key Symbols
 - `createMcpServer`, `McpOptions`, `UNTRUSTED_NOTE`, `READ_CURSOR`
-- Formatting: `formatMessage`, `formatConversation`, `iso` (ISO timestamps), `result` (warning block plus JSON)
-- Tests link a client with `connect` and parse responses with `payload`
+- Formatting: `formatMessage`, `formatConversation`, `iso`, `result`
 
 ## Dependencies
 - **Interfaces**: [[interfaces/mcp-tool-surface|MCP Tool Surface]]
 - **Concepts**: [[concepts/read-only-by-default|Read-Only by Default]]
-- **Decisions**: [[decisions/ship-read-only-first|Ship Read-Only First]]
+- **Decisions**: [[decisions/ship-read-only-first|Ship Read-Only First]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]]

@@ -1,0 +1,37 @@
+# MessagingMCP hub. Install to /etc/systemd/system/, create /etc/messagingmcp.env (see
+# docs/vm-setup.md), then: systemctl daemon-reload && systemctl enable --now messagingmcp
+[Unit]
+Description=MessagingMCP hub (ingest for the iPhone app, MCP for Claude)
+Wants=network-online.target tailscaled.service
+After=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User=messagingmcp
+Group=messagingmcp
+EnvironmentFile=/etc/messagingmcp.env
+Environment=MESSAGINGMCP_HOME=/var/lib/messagingmcp
+StateDirectory=messagingmcp
+StateDirectoryMode=0700
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/messagingmcp/hub/dist/src/cli.js serve --host ${HUB_HOST} --port ${HUB_PORT}
+# The Tailscale address may not exist yet at boot; the hub exits and systemd retries.
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

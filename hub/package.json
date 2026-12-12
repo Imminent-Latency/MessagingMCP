@@ -1,0 +1,28 @@
+{
+  "name": "messagingmcp-hub",
+  "version": "0.1.0",
+  "description": "Mac-side hub for MessagingMCP: local message store, iMessage reader, companion ingest endpoint and a read-only MCP server.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "private": true,
+  "bin": {
+    "messagingmcp": "dist/src/cli.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "npm run build && node --test --disable-warning=ExperimentalWarning \"dist/test/**/*.test.js\"",
+    "start:mcp": "node --disable-warning=ExperimentalWarning dist/src/cli.js mcp",
+    "start:daemon": "node --disable-warning=ExperimentalWarning dist/src/cli.js daemon"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

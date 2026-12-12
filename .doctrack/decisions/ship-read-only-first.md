@@ -1,0 +1,32 @@
+---
+type: decision
+status: accepted
+date: "2026-12-12"
+related_features:
+  - mcp-server
+last_updated: "2026-12-12"
+tags:
+  - doctrack/type/decision
+  - doctrack/status/accepted
+  - doctrack/audience/agent
+---
+# Decision: Ship Read-Only First
+
+## Status
+**Accepted**
+
+## Context
+A send tool combined with private data and untrusted inbound text is the classic exfiltration pattern; a published 2025 attack on a WhatsApp MCP server used exactly that. The research report behind this project recommended starting read-only.
+
+## Decision
+v0.1 exposes only read tools plus the local `mark_read` cursor. Sending is deferred until it can be built with a server-side draft and confirm step, recipient allowlist, rate limits and a separate, normally disabled connector. See [[concepts/read-only-by-default|Read-Only by Default]].
+
+## Alternatives considered
+
+| Alternative | Pros | Cons | Why rejected |
+|-------------|------|------|-------------|
+| AppleScript send tool now | Useful immediately | Opens the exfiltration path before guardrails exist | Risk outweighs value for a first release |
+| Send with client-side confirmation only | Simple | Relies on the user never choosing always-allow | Confirmation must be enforced in the server |
+
+## Consequences
+Claude can triage and summarise but cannot reply. The `mark_read` tool is the only write and touches hub state only.

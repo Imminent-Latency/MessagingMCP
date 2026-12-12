@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "FILE=$(python3 -c 'import json,sys\ntry:\n    d=json.load(sys.stdin)\nexcept Exception:\n    sys.exit(0)\nti=d.get(\"tool_input\") or d\np=ti.get(\"file_path\") or ti.get(\"path\") or d.get(\"file_path\") or \"\"\nprint(p)' 2>/dev/null); case \"$FILE\" in */.doctrack/*.md|.doctrack/*.md) case \"$FILE\" in */.obsidian/*|*/.cache/*|*/.trash/*) ;; *) DOCTRACK_ROOT=\"$(pwd)\" doctrack validate \"${FILE#*.doctrack/}\" 2>/dev/null || true ;; esac ;; esac",
+            "statusMessage": "Doctrack: validating note...",
+            "type": "command"
+          }
+        ],
+        "matcher": "Write|Edit|MultiEdit"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "if [ -d .doctrack ]; then DOCTRACK_ROOT=\"$(pwd)\" doctrack coverage 2>/dev/null; fi",
+            "statusMessage": "Doctrack: checking vault...",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

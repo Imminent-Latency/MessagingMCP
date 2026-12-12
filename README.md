@@ -29,6 +29,9 @@ docs/
   companion-protocol.md The ingest API companions must follow
   iphone-capture.md     What iOS allows, and three ways to capture from the iPhone
   launchd/              LaunchAgent to keep the daemon running
+.doctrack/              Knowledge graph of the codebase (Obsidian vault, maintained with doctrack)
+.agents/skills/         doctrack Agent Skill
+AGENTS.md               Instructions for coding agents (CLAUDE.md points here)
 ```
 
 ## Setup
@@ -101,6 +104,14 @@ is not built yet.
 | `MESSAGINGMCP_ADDRESSBOOK_DIR` | `~/Library/Application Support/AddressBook` |
 | `MESSAGINGMCP_INGEST_TOKEN` | generated, stored in `$MESSAGINGMCP_HOME/ingest-token` |
 | `MESSAGINGMCP_BLOCKLIST` | extra networks to drop, comma separated (Signal is always dropped) |
+
+## Documentation
+
+Architecture, design decisions and contracts live in `.doctrack/`, a knowledge graph maintained with
+[doctrack](https://github.com/liamstar97/doctrack). Start at `.doctrack/_project.md`, or open the
+folder as a vault in Obsidian to browse the graph. Coding agents follow `AGENTS.md`, which tells them
+to update the vault after code changes. With the `doctrack` CLI installed, `doctrack coverage` and
+`doctrack validate --all` check that the docs still match the code.
 
 ## Status
 

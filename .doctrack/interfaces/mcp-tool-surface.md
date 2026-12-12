@@ -1,0 +1,50 @@
+---
+type: interface
+implementors:
+  - mcp-server
+consumers:
+  - Claude
+last_updated: "2026-12-12"
+status: active
+tags:
+  - doctrack/type/interface
+  - doctrack/status/active
+  - doctrack/audience/agent
+---
+# Interface: MCP Tool Surface
+
+## Contract
+
+```mermaid
+classDiagram
+    class MessagingTools {
+        +list_sources() unread, sources
+        +list_new_messages(since_id, limit, network) messages, last_id, more_available
+        +mark_read(up_to_id) read_cursor
+        +recent_conversations(limit, network) conversations
+        +get_conversation(network, chat_id, limit, before_id) messages, oldest_id
+        +search_messages(query, limit, network) messages
+    }
+```
+
+| Tool | Annotations | Notes |
+|------|-------------|-------|
+| `list_sources` | read-only | counts per source and network, unread total |
+| `list_new_messages` | read-only | incoming only, oldest first, max 200 |
+| `mark_read` | non-destructive, idempotent | moves the hub cursor; clamped to max id |
+| `recent_conversations` | read-only | latest activity first, max 100 |
+| `get_conversation` | read-only | oldest first; page with before_id |
+| `search_messages` | read-only | prefix match on all words, newest first |
+
+Messages come back with id, network, kind, chat id and name, from (me, a name or a handle), sender handle, ISO time and body.
+
+## Implementors
+- [[features/mcp-server|MCP Server]]
+
+## Consumers
+- Claude Desktop and Claude Code, launched as a stdio server ([[guides/deployment|Deployment Guide]])
+
+## Validation rules
+- Every tool is closed-world (openWorldHint false).
+- Read results start with the untrusted-content warning ([[concepts/untrusted-message-content|Untrusted Message Content]]).
+- Adding a tool means updating the tool-list assertion in the MCP test.

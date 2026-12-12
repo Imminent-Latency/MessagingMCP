@@ -1,0 +1,75 @@
+# Version History & Migrations
+
+Current schema and skill version: **`4.0.0`**.
+
+## Version History
+
+| Version | Key changes |
+|---------|-------------|
+| **1.x** | Filesystem-only (`.claude_docs/` + `docs/`). |
+| **2.0** | Local Obsidian vault (`.doctrack/`), knowledge graph node types, Mermaid diagrams, `mcpvault` delegation. |
+| **3.0** | Companion `doctrack-mcp` & `doctrack-lsp` Rust binaries with tree-sitter bidirectional index and Claude Code hooks. |
+| **4.0** | Harness- & LLM-agnostic CLI-first `doctrack` binary, `agentskills.io` progressive disclosure, `AGENTS.md` standard, `doctrack/audience/agent`, Obsidian-accurate wikilinks, `mv`/`backlinks`, shared `.doctrack/.cache/`, multi-harness hooks, and `doctrack migrate`. |
+
+## Automated v2/v3 → v4 Migration (`doctrack migrate`)
+
+Check whether migration is needed, preview changes non-destructively, then apply:
+
+```bash
+doctrack migrate --check     # exit 1 if legacy layout/notes need migration
+doctrack migrate --dry-run   # preview every change safely first
+doctrack migrate             # apply full migration
+```
+
+Optional two-phase flags (mutually exclusive):
+- `doctrack migrate --harness-only`: migrates `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, hooks, and `.doctrack/.gitignore` without modifying `.doctrack/**/*.md` frontmatter (keeps outdated branches conflict-free).
+- `doctrack migrate --vault-only`: sweeps `doctrack/audience/claude` → `doctrack/audience/agent` and `doctrack_version` → `"4.0.0"` across `.doctrack/**/*.md` once active pre-v4 branches have merged.
+
+`doctrack coverage` (and `SessionStart` hooks) automatically detect unmigrated files or legacy `.mcp.json` / hook entries and surface a notice without modifying files.
+
+What `doctrack migrate` handles automatically:
+
+1. **`.mcp.json`:** Removes `doctrack` and `obsidian` (`mcpvault`) server entries while preserving any other MCP servers (deletes `.mcp.json` only if empty).
+2. **`.claude/settings.json`:** Upgrades legacy `doctrack-mcp` / `mcp__obsidian__*` hooks to `doctrack` CLI hooks matching direct `.doctrack/` edits, preserving unrelated hooks/settings.
+3. **`CLAUDE.md` ↔ `AGENTS.md` (6-case collision-safe state machine):**
+   - **Neither exists:** Creates `AGENTS.md` (marked `<!-- doctrack:start/end -->` block) and 1-line `CLAUDE.md` (`@AGENTS.md`).
+   - **Only `AGENTS.md`:** Inserts/updates the marked block in `AGENTS.md` and creates `@AGENTS.md` shim in `CLAUDE.md` (unless `--no-claude-shim`).
+   - **Only `CLAUDE.md`:** Creates `AGENTS.md`; if `CLAUDE.md` was Doctrack-only, replaces it with `@AGENTS.md`; if it had custom rules, strips *only* the cleanly bounded `# Doctrack` block and prepends `@AGENTS.md`.
+   - **Symlink pair:** Updates only the real target in place, preserves the symlink, and advises replacing with `@AGENTS.md` for Windows compatibility.
+   - **Both exist (`CLAUDE.md` already has `@AGENTS.md`):** Updates `AGENTS.md` and strips any duplicate clean `# Doctrack` block from `CLAUDE.md`.
+   - **True collision (both real files, no `@AGENTS.md`):** Updates `AGENTS.md`, strips any cleanly bounded `# Doctrack` block from `CLAUDE.md`, preserves 100% of custom rules, prepends `@AGENTS.md` so Claude Code reads both, and prints a manual review notice. (If a file mentions `doctrack` without clean heading boundaries, nothing is deleted.)
+4. **`.doctrack/` vault:** Appends `.cache/` to `.doctrack/.gitignore`, rewrites `doctrack/audience/claude` → `doctrack/audience/agent` strictly inside YAML frontmatter, updates `doctrack_version: "4.0.0"`, and validates the vault.
+5. **Cleanup hints:** Detects optional legacy artifacts (`doctrack-mcp` on `PATH`, `.agents/skills/obsidian`, `.claude/skills/doctrack`) without deleting external/global state silently.
+
+## Merging Outdated Branches & Vault Conflict Resolution
+
+1. **Migrate the outdated branch before merging `main`:** `doctrack migrate` is deterministic — running it on a pre-v4 branch produces identical frontmatter and instruction-file hunks so Git's 3-way merge auto-resolves them:
+   ```bash
+   git checkout old-feature-branch
+   doctrack migrate
+   git commit -am "Migrate branch to doctrack v4"
+   git merge main
+   ```
+2. **Two-phase rollout for busy repos:** Run `doctrack migrate --harness-only` on `main` first (`0` existing vault notes touched), then run `doctrack migrate --vault-only` after older feature branches drain.
+3. **Semantic Git merge driver:** Run `doctrack setup-hooks git` to configure `.doctrack/.gitattributes` (`*.md merge=doctrack`), `merge.doctrack.driver = doctrack merge-driver %O %A %B %P`, `pre-commit`, and `pre-merge-commit`. During merges, `doctrack merge-driver` automatically resolves frontmatter conflicts (`doctrack_version` max, `last_updated` newest date, `tags` union normalizing `claude → agent`, 3-way set merge on `files:`) while leaving genuine Markdown body conflicts cleanly marked for review.
+4. **Resolving divergent `.doctrack/` body prose:**
+   1. Resolve **code conflicts first** so the source tree is final.
+   2. Resolve `.doctrack/` body conflicts by verifying both conflicting paragraphs against the merged source code (never blindly blending contradictory claims).
+   3. Run `doctrack migrate` (if legacy notes came in from the merged branch), `doctrack validate --all --strict`, and `doctrack refresh` to catch broken `[[wikilinks]]`, stale refs, or missing symbols.
+
+## Version Checking During Session Init
+
+Read `doctrack_version` from `.doctrack/_project.md`:
+- **Missing** → v1.x filesystem docs (`.claude_docs/`). Offer v1 → v4 migration below.
+- **`4.0.0`** → proceed normally.
+- **Same major (`4.x`), older minor** → proceed and update stamp when touching `_project.md`.
+- **`2.x` or `3.x`** → recommend `doctrack migrate --dry-run` (all existing `doctrack/audience/claude` notes remain valid until migrated).
+- **Newer than skill** → warn user and proceed carefully.
+
+## Manual v1 (`.claude_docs/`) → v4 Migration
+
+1. Read legacy `.claude_docs/` files (index, features, components).
+2. Create `.doctrack/` scaffold per [init-workflow.md](init-workflow.md).
+3. Convert notes into `.doctrack/` with YAML frontmatter, `doctrack/` tags (`doctrack/audience/agent`), Mermaid diagrams, and `[[wikilinks]]`.
+4. Extract implicit concepts, decisions, and interfaces, write `_project.md` and `AGENTS.md` (`+ @AGENTS.md`), and run `doctrack validate --all`.
+5. Ask the user whether to archive or delete `.claude_docs/`.

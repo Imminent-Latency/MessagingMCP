@@ -1,7 +1,8 @@
 # Sending through the hub (design, not built)
 
-Status: proposal for review, 12 December 2026. Nothing here is implemented yet, and the iOS details
-have not been checked on a device.
+Status: proposal, 12 December 2026, with Liam's first answers recorded under "Decisions". Nothing here
+is implemented yet, and the iOS details have not been checked on a device. The hub route is planned in
+[bridges-plan.md](bridges-plan.md).
 
 ## Goal and rules
 
@@ -31,8 +32,10 @@ Claude ──draft_reply──▶ hub outbox ──push / poll──▶ iPhone a
    id and a preview, and is told it needs Liam's approval.
 2. The iPhone app gets the draft, by push notification or when it next opens, and shows the real
    recipient (from the store, not from Claude's text), the network, the route and the exact text.
-3. Liam approves or rejects it, with Face ID. The approval names the draft id and a hash of the
-   text, so a draft that changes after it is shown cannot be approved.
+3. Liam approves or rejects it. Approving signs the draft with an **approval key** that the app keeps
+   in the phone's Secure Enclave and unlocks with Face ID. The signature covers the draft id, network,
+   conversation, a hash of the text and the expiry, so a draft that changes after it is shown cannot
+   be approved, and a stolen device token alone cannot approve anything.
 4. Delivery happens by one of two routes:
    - **Phone route:** the app opens the network's own compose screen with the text filled in, and
      Liam taps Send. The app reports the outcome (sent, cancelled or failed) where iOS tells it,
@@ -71,14 +74,13 @@ network in configuration. Candidates, in order of risk:
 
 1. **Official APIs:** a Discord bot for Liam's own servers, and the Instagram messaging API if he
    converts to a professional account.
-2. **Beeper Desktop's local API**, which can send. It runs only while the desktop app runs, on that
-   machine. Whether it runs on a headless Linux VM is unverified.
-3. **Self-hosted mautrix bridges** with a Matrix homeserver, which also give full two-way history
-   instead of notification previews.
+2. **Self-hosted mautrix bridges** on Liam's own Matrix homeserver, which also give full two-way
+   history instead of notification previews. **Chosen for exploration first**; planned in
+   [bridges-plan.md](bridges-plan.md).
+3. ~~Beeper Desktop's local API~~: dropped. Liam does not want Beeper's managed service.
 
-Hosting matters for routes 2 and 3. Meta and LinkedIn challenge logins from new places, so moving the
-hub from home to a cloud host (for example Fly) makes bridges more likely to be flagged. A bridge
-could stay at home while the hub moves.
+Hosting matters for bridges. Meta and LinkedIn challenge logins from new places, so bridges stay at
+home even if the hub later moves to a cloud host.
 
 ## Hub changes
 
@@ -92,11 +94,13 @@ timestamps and error.
 |---|---|---|
 | MCP token (unchanged) | read tools | draft, approve, send |
 | **Drafts token** (new, separate `/mcp/drafts` endpoint) | `draft_reply`, `list_drafts`, `cancel_draft` | read the inbox through this endpoint, approve, send |
-| Device token (per device) | post ingest; **new:** see drafts, approve or reject them, report delivery results | read the inbox |
+| Device token (per device) | post ingest; **new:** list drafts and report phone-route results | read the inbox, approve |
+| Approval key (per phone, Secure Enclave, Face ID) | sign an approval or rejection for one draft | anything else; the private key never leaves the phone |
 
-Giving device tokens outbox access widens them: today they can only post. A stolen phone token could
-then approve drafts, but not create them, and only drafts Claude made. Face ID in the app is the
-other half of the approval.
+Device tokens gain read access to the outbox only: drafts are text Claude wrote, not inbox content. The
+hub stores each phone's approval public key, registered once by pairing (for example
+`messagingmcp approver add liam-iphone`, which prints a one-time code the app submits with its public
+key). It verifies every approval signature (ECDSA P-256) before anything is sent.
 
 **Limits enforced in the hub:**
 
@@ -111,8 +115,8 @@ other half of the approval.
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/v1/outbox?status=pending` | Drafts awaiting approval |
-| `POST` | `/v1/outbox/{id}/approve` | Body `{"text_sha256": "..."}`; phone-route drafts move to approved, hub-route drafts are sent |
-| `POST` | `/v1/outbox/{id}/reject` | Discard |
+| `POST` | `/v1/outbox/{id}/approve` | Body: the signed approval (draft id, network, chat, text_sha256, expiry, signature); phone-route drafts move to approved, hub-route drafts are sent |
+| `POST` | `/v1/outbox/{id}/reject` | Discard (also signed) |
 | `POST` | `/v1/outbox/{id}/result` | Body `{"status": "sent" \| "cancelled" \| "failed" \| "handed_off"}` from the phone route |
 
 **New MCP tools on the drafts endpoint:**
@@ -132,15 +136,18 @@ There is no approve or send tool.
   - the `wa.me` link for WhatsApp;
   - copy-and-open for the rest.
   It then reports the result.
-- Push notifications need the hub to call Apple's push service with a key from Liam's Apple
-  developer account. Without push, the app sees drafts only when opened or on iOS's occasional
-  background refresh.
+- A Secure Enclave key created at pairing, used only behind Face ID to sign approvals.
+- Push notifications: the hub calls Apple's push service (APNs) with a key from Liam's Apple
+  Developer Program account. The push carries only a draft id; the app fetches the text over the
+  tailnet.
 
-## Open decisions
+## Decisions (12 December 2026)
 
-1. Build the phone route first (no account risk), and leave hub-route connectors for later?
-2. A separate drafts connector and token, as proposed, or drafting on the existing MCP endpoint?
-3. Let device tokens approve drafts (with Face ID in the app), or add a separate approval token?
-4. Apple push notifications for new drafts, or poll when the app opens?
-5. Which networks, if any, are worth a bridge or Beeper connector, given the ban risk?
-6. Approve only on the phone, or also through a tailnet-only web page on the hub?
+1. **Phone route is the baseline**, for every network that has one.
+2. **Separate drafts connector and token.**
+3. **Approval uses its own key** in the phone's Secure Enclave, unlocked by Face ID, not the device
+   ingest token.
+4. **APNs push** for new drafts; Liam has the Apple Developer Program.
+5. **Explore bridges first** for the hub route; Liam accepts the ban risk. Self-hosted mautrix bridges
+   on his own Matrix homeserver, no Beeper account: see [bridges-plan.md](bridges-plan.md).
+6. Not yet confirmed: **approval on the phone only** for now; a tailnet web page could come later.

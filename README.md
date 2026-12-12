@@ -5,7 +5,8 @@ in your tailnet: the IosMessagingHub iPhone app forwards messages and notificati
 them in a local SQLite store, and Claude reads them over MCP.
 
 The hub is **read-only** towards every messaging network: Claude can list, search and read, but
-nothing can be sent. Sending will come later, as drafts that you confirm.
+nothing can be sent. Two-way messaging is designed but not built: drafts you approve per message on
+the phone ([docs/sending-design.md](docs/sending-design.md)).
 
 ```
 iPhone app ──HTTPS /v1/ingest──▶ hub on Proxmox VM (tailscale serve) ◀──HTTPS /mcp── Claude

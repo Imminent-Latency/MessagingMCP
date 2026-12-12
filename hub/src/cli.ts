@@ -5,19 +5,32 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { Store } from "./store.js";
 import { createMcpServer } from "./mcp-server.js";
 import { createHubServer } from "./hub-server.js";
-import { blocklist, ingestToken, mcpToken, storePath } from "./config.js";
+import {
+  blocklist,
+  ingestToken,
+  ingestTokens,
+  mcpToken,
+  revokeIngestToken,
+  rotateIngestToken,
+  storePath,
+} from "./config.js";
 
 const HELP = `messagingmcp <command> [options]
 
 Commands
   serve                Run the hub's HTTP listener: the ingest endpoint for the iPhone app and,
                        unless --no-mcp, MCP over HTTP for Claude.
-                         --host <addr>     address to bind (default 127.0.0.1; use the VM's Tailscale IP)
+                       Publish it to the tailnet with: tailscale serve --bg 8765
+                         --host <addr>     address to bind (default 127.0.0.1)
                          --port <n>        port (default 8765)
                          --no-mcp          do not serve /mcp
-  mcp                  Run the MCP server on stdio, e.g. over SSH: ssh hub-vm messagingmcp mcp
-  token ingest         Print the token the iPhone app sends (created on first use).
-  token mcp            Print the token Claude sends to /mcp (created on first use).
+  mcp                  Run the MCP server on stdio, e.g. over SSH: ssh hub messagingmcp mcp
+  token ingest <device>  Print the ingest token for one device, e.g. liam-iphone (created on first use).
+  token rotate <device>  Replace a device's ingest token.
+  token revoke <device>  Delete a device's ingest token; that device can no longer post.
+  token list             List devices that have an ingest token.
+  token mcp              Print the token Claude sends to /mcp (created on first use).
+Token changes apply on the next request; no restart needed.
 `;
 
 // Everything except MCP protocol traffic goes to stderr, because stdout carries the protocol in stdio mode.
@@ -53,7 +66,7 @@ async function main(): Promise<void> {
       const store = new Store(storePath());
       const server = createHubServer({
         store,
-        ingestToken: ingestToken(),
+        ingestTokens,
         mcpToken: serveMcp ? mcpToken() : undefined,
         blocklist: blocklist(),
         log,
@@ -72,11 +85,17 @@ async function main(): Promise<void> {
         log(`serve: ingest on http://${host}:${port}/v1/ingest`);
         if (serveMcp) log(`serve: MCP on http://${host}:${port}/mcp`);
         log(`serve: store ${storePath()}`);
+        const devices = [...ingestTokens().keys()];
+        log(
+          devices.length
+            ? `serve: devices with ingest tokens: ${devices.join(", ")}`
+            : "serve: no device can post yet. Create a token with: messagingmcp token ingest <device>",
+        );
       });
       if (!isLoopback(host) && !isTailscaleAddress(host)) {
         log(
           `serve: warning: ${host} is neither loopback nor a Tailscale address. The listener is plain HTTP, ` +
-            "so message content would cross that network unencrypted. Bind to the VM's Tailscale IP instead.",
+            "so message content would cross that network unencrypted. Bind 127.0.0.1 and use tailscale serve.",
         );
       }
       return;
@@ -88,13 +107,33 @@ async function main(): Promise<void> {
       return;
     }
     case "token": {
-      const which = args[0];
-      if (which !== "ingest" && which !== "mcp") {
-        process.stderr.write('Usage: messagingmcp token ingest|mcp\n');
+      const [which, device] = args;
+      const usage = () => {
+        process.stderr.write("Usage: messagingmcp token ingest|rotate|revoke <device> | token list | token mcp\n");
         process.exitCode = 1;
-        return;
+      };
+      try {
+        if (which === "mcp") {
+          process.stdout.write(mcpToken() + "\n");
+        } else if (which === "list") {
+          for (const name of ingestTokens().keys()) process.stdout.write(name + "\n");
+        } else if ((which === "ingest" || which === "rotate" || which === "revoke") && device) {
+          if (which === "ingest") process.stdout.write(ingestToken(device) + "\n");
+          if (which === "rotate") process.stdout.write(rotateIngestToken(device) + "\n");
+          if (which === "revoke") {
+            if (revokeIngestToken(device)) log(`token: revoked ${device}`);
+            else {
+              log(`token: ${device} has no ingest token`);
+              process.exitCode = 1;
+            }
+          }
+        } else {
+          usage();
+        }
+      } catch (err) {
+        log(`token: ${(err as Error).message}`);
+        process.exitCode = 1;
       }
-      process.stdout.write((which === "ingest" ? ingestToken() : mcpToken()) + "\n");
       return;
     }
     default:

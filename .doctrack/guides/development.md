@@ -33,7 +33,7 @@ export MESSAGINGMCP_HOME=$(mktemp -d)
 node dist/src/cli.js serve --port 18765
 ```
 
-Post a test item with the ingest token, then read it back over HTTP MCP with the MCP token, or run the mcp command for stdio.
+Create a device token with `token ingest dev`, post a test item with it, then read it back over HTTP MCP with the MCP token, or run the mcp command for stdio.
 
 ## 5. Keep the vault current
 After changing code, run doctrack impact on the changed file, update the notes it lists, and run doctrack validate. See AGENTS.md.

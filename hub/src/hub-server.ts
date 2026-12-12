@@ -23,7 +23,7 @@ export const IngestItem = z.object({
   body: z.string().max(MAX_BODY_CHARS).optional(),
   /** ISO 8601 string or Unix milliseconds. Defaults to the time the hub receives it. */
   sent_at: z.union([z.string(), z.number()]).optional(),
-  /** Which device sent it, stored with the message, e.g. "liam-iphone". */
+  /** Accepted for compatibility but ignored: the hub records the device that owns the token. */
   device: z.string().trim().max(128).optional(),
 });
 export type IngestItem = z.infer<typeof IngestItem>;
@@ -51,6 +51,7 @@ export function isBlocked(item: Pick<IngestItem, "network">, blocklist: string[]
 export function toStoreMessages(
   items: IngestItem[],
   blocklist: string[],
+  device: string | null = null,
   now = Date.now(),
 ): { messages: NewMessage[]; blocked: number } {
   const messages: NewMessage[] = [];
@@ -79,7 +80,7 @@ export function toStoreMessages(
       body: item.body ?? null,
       kind: item.kind,
       sentAt,
-      device: item.device ?? null,
+      device,
     });
   }
   return { messages, blocked };
@@ -91,6 +92,15 @@ function tokenMatches(header: string | undefined, token: string): boolean {
   const a = createHash("sha256").update(header.slice(7)).digest();
   const b = createHash("sha256").update(token).digest();
   return timingSafeEqual(a, b);
+}
+
+/** The device whose ingest token the request carries, or null. Checks every token, so timing does not reveal which matched. */
+function ingestDevice(header: string | undefined, tokens: Map<string, string>): string | null {
+  let device: string | null = null;
+  for (const [name, token] of tokens) {
+    if (tokenMatches(header, token) && device === null) device = name;
+  }
+  return device;
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -134,15 +144,23 @@ async function readJson(req: IncomingMessage, res: ServerResponse): Promise<{ ok
 
 export interface HubServerOptions {
   store: Store;
-  /** Token the iPhone app uses to post. Grants write access to /v1/ingest only. */
-  ingestToken: string;
+  /**
+   * Per-device tokens for posting, device name to token, called on every ingest request so that
+   * new and revoked devices apply without a restart. Grants write access to /v1/ingest only.
+   */
+  ingestTokens: () => Map<string, string>;
   /** Token Claude uses for MCP over HTTP. Grants read access to /mcp only. Omit to disable /mcp. */
   mcpToken?: string;
   blocklist: string[];
   log?: (line: string) => void;
 }
 
-async function handleIngest(req: IncomingMessage, res: ServerResponse, opts: HubServerOptions): Promise<void> {
+async function handleIngest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  opts: HubServerOptions,
+  device: string,
+): Promise<void> {
   const { store, blocklist, log = () => {} } = opts;
   const body = await readJson(req, res);
   if (!body.ok) return;
@@ -150,10 +168,10 @@ async function handleIngest(req: IncomingMessage, res: ServerResponse, opts: Hub
   if (!parsed.success) {
     return send(res, 400, { error: "invalid payload", issues: parsed.error.issues.slice(0, 10) });
   }
-  const { messages, blocked } = toStoreMessages(parsed.data.items, blocklist);
+  const { messages, blocked } = toStoreMessages(parsed.data.items, blocklist, device);
   const accepted = messages.length ? store.insertMany(messages) : 0;
   const duplicates = messages.length - accepted;
-  log(`ingest: ${accepted} new, ${duplicates} duplicate, ${blocked} blocked`);
+  log(`ingest: ${device}: ${accepted} new, ${duplicates} duplicate, ${blocked} blocked`);
   send(res, 200, { accepted, duplicates, blocked });
 }
 
@@ -180,9 +198,10 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse, opts: HubSer
 }
 
 /**
- * The hub's HTTP listener, meant to be reachable only over Tailscale.
+ * The hub's HTTP listener. It binds loopback and is published to the tailnet over HTTPS by
+ * `tailscale serve`, so it is reachable only over Tailscale.
  *   GET  /v1/health  -> {"ok":true}                                   no auth
- *   POST /v1/ingest  -> {"accepted":n,"duplicates":n,"blocked":n}     ingest token
+ *   POST /v1/ingest  -> {"accepted":n,"duplicates":n,"blocked":n}     a device's ingest token
  *   POST /mcp        -> MCP Streamable HTTP (JSON responses)          MCP token
  */
 export function createHubServer(opts: HubServerOptions): Server {
@@ -195,11 +214,12 @@ export function createHubServer(opts: HubServerOptions): Server {
       }
       if (url.pathname === "/v1/ingest") {
         if (req.method !== "POST") return send(res, 405, { error: "method not allowed" });
-        if (!tokenMatches(req.headers.authorization, opts.ingestToken)) {
+        const device = ingestDevice(req.headers.authorization, opts.ingestTokens());
+        if (!device) {
           log(`ingest: rejected request without a valid token from ${req.socket.remoteAddress}`);
           return send(res, 401, { error: "unauthorized" });
         }
-        return await handleIngest(req, res, opts);
+        return await handleIngest(req, res, opts, device);
       }
       if (url.pathname === "/mcp" && opts.mcpToken) {
         if (!tokenMatches(req.headers.authorization, opts.mcpToken)) {

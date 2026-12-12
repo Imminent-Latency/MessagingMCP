@@ -20,7 +20,8 @@ This rebuilds from clean, then runs Node's test runner over the compiled test fi
 
 ## What the suites cover
 - Store: dedup, search hardening against FTS syntax, cursors, upgrading a store created before the device column.
-- Hub server: auth, batching, retry dedup, Signal blocking, malformed and oversized payloads, timestamp parsing, MCP over HTTP end to end, separation of the ingest and MCP tokens, Tailscale address detection.
+- Hub server: auth, batching, retry dedup, Signal blocking, malformed and oversized payloads, timestamp parsing, MCP over HTTP end to end, separation of ingest and MCP tokens, device taken from the token, revocation, Tailscale address detection.
+- Config: per-device token create, list, rotate and revoke, file modes, device-name validation.
 - MCP: exact tool list and annotations, and end-to-end tool calls over an in-memory transport.
 
 ## Not covered

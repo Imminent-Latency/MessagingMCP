@@ -13,7 +13,7 @@ tags:
 # Read-Only by Default
 
 ## What it is
-Nothing in the hub changes anything on a messaging network. The MCP surface has no send tool; the one write tool, `mark_read`, moves the hub's own cursor and is annotated as non-destructive and closed-world. Read and write access are also split by token: the MCP token can read but not post, the ingest token can post but not read.
+Nothing in the hub changes anything on a messaging network. The MCP surface has no send tool; the one write tool, `mark_read`, moves the hub's own cursor and is annotated as non-destructive and closed-world. Read and write access are also split by token: the MCP token can read but not post, each device's ingest token can post but not read.
 
 ## Where it appears
 

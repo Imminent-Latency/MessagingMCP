@@ -10,16 +10,21 @@ import { isTailscaleAddress } from "../src/cli.js";
 import { tempDir } from "./helpers.js";
 
 const TOKEN = "test-token-abc";
+const IPAD_TOKEN = "test-token-ipad";
 const MCP_TOKEN = "test-mcp-token-xyz";
 const BLOCK = ["signal", "org.whispersystems"];
 
-async function withServer(fn: (url: string, store: Store) => Promise<void>) {
+async function withServer(fn: (url: string, store: Store, devices: Map<string, string>) => Promise<void>) {
   const store = new Store(join(tempDir(), "s.sqlite"));
-  const server = createHubServer({ store, ingestToken: TOKEN, mcpToken: MCP_TOKEN, blocklist: BLOCK });
+  const devices = new Map([
+    ["liam-iphone", TOKEN],
+    ["liam-ipad", IPAD_TOKEN],
+  ]);
+  const server = createHubServer({ store, ingestTokens: () => devices, mcpToken: MCP_TOKEN, blocklist: BLOCK });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address() as AddressInfo;
   try {
-    await fn(`http://127.0.0.1:${port}`, store);
+    await fn(`http://127.0.0.1:${port}`, store, devices);
   } finally {
     server.close();
     store.close();
@@ -118,6 +123,21 @@ test("keeps the two tokens apart", async () => {
     assert.equal((await post(url, { network: "sms", body: "x" }, MCP_TOKEN)).status, 401);
     const get = await fetch(`${url}/mcp`, { headers: { authorization: `Bearer ${MCP_TOKEN}` } });
     assert.equal(get.status, 405);
+  });
+});
+
+test("records the device that owns the token and honours revocation", async () => {
+  await withServer(async (url, store, devices) => {
+    // The body claims another device; the token decides.
+    let r = await post(url, { network: "sms", body: "from the ipad", device: "liam-iphone" }, IPAD_TOKEN);
+    assert.equal(r.status, 200);
+    r = await post(url, { network: "sms", body: "from the phone" }, TOKEN);
+    assert.equal(r.status, 200);
+    const rows = store.newMessages(0, 10);
+    assert.deepEqual(rows.map((m) => [m.body, m.device]), [["from the ipad", "liam-ipad"], ["from the phone", "liam-iphone"]]);
+    devices.delete("liam-ipad"); // token revoke liam-ipad
+    assert.equal((await post(url, { network: "sms", body: "after revoke" }, IPAD_TOKEN)).status, 401);
+    assert.equal((await post(url, { network: "sms", body: "phone still works" }, TOKEN)).status, 200);
   });
 });
 

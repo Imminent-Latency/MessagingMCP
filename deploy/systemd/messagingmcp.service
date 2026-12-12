@@ -1,20 +1,20 @@
-# MessagingMCP hub. Install to /etc/systemd/system/, create /etc/messagingmcp.env (see
-# docs/vm-setup.md), then: systemctl daemon-reload && systemctl enable --now messagingmcp
+# MessagingMCP hub. Install to /etc/systemd/system/, then:
+#   systemctl daemon-reload && systemctl enable --now messagingmcp
+# It listens on loopback only; `tailscale serve --bg 8765` publishes it to the tailnet over HTTPS
+# (see docs/vm-setup.md).
 [Unit]
 Description=MessagingMCP hub (ingest for the iPhone app, MCP for Claude)
-Wants=network-online.target tailscaled.service
-After=network-online.target tailscaled.service
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
 User=messagingmcp
 Group=messagingmcp
-EnvironmentFile=/etc/messagingmcp.env
 Environment=MESSAGINGMCP_HOME=/var/lib/messagingmcp
 StateDirectory=messagingmcp
 StateDirectoryMode=0700
-ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/messagingmcp/hub/dist/src/cli.js serve --host ${HUB_HOST} --port ${HUB_PORT}
-# The Tailscale address may not exist yet at boot; the hub exits and systemd retries.
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/messagingmcp/hub/dist/src/cli.js serve --host 127.0.0.1 --port 8765
 Restart=on-failure
 RestartSec=5
 

@@ -27,12 +27,12 @@ and is kept on the `claude/mac-hub` branch, to be brought back if a Mac source i
 Covers SMS and iMessage. Useful before the app exists, or alongside it.
 
 1. Set up the hub on the VM (docs/vm-setup.md) and install Tailscale on the iPhone.
-2. On the VM, get the token: `messagingmcp token ingest`.
+2. On the VM, create a token for the phone: `messagingmcp token ingest liam-iphone`.
 3. On the iPhone, open Shortcuts > Automation > New Automation > **Message**. Choose the senders or
    text to match (check whether your iOS version allows "any sender"), and set it to
    **Run Immediately**.
 4. Add the action **Get Contents of URL**:
-   - URL: `http://hub:8765/v1/ingest` (the VM's Tailscale name)
+   - URL: `https://hub.<tailnet>.ts.net/v1/ingest` (the VM's MagicDNS name)
    - Method: POST
    - Headers: `Authorization` = `Bearer <token>`
    - Request Body: JSON, with fields `network` = `sms`, `sender` = Shortcut Input's sender,

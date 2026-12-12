@@ -8,8 +8,8 @@ The hub is **read-only** towards every messaging network: Claude can list, searc
 nothing can be sent. Sending will come later, as drafts that you confirm.
 
 ```
-iPhone app ──POST /v1/ingest──▶ hub on Proxmox VM (Tailscale only) ◀──MCP── Claude
-             (ingest token)      SQLite store, full-text search       (MCP token)
+iPhone app ──HTTPS /v1/ingest──▶ hub on Proxmox VM (tailscale serve) ◀──HTTPS /mcp── Claude
+            (per-device token)   SQLite store, full-text search         (MCP token)
 ```
 
 ## What it covers today
@@ -51,7 +51,7 @@ cd hub
 npm install
 npm test                                   # builds, then runs the tests
 node dist/src/cli.js serve                 # ingest and MCP on 127.0.0.1:8765
-node dist/src/cli.js token ingest          # token for the phone
+node dist/src/cli.js token ingest my-phone # token for one device
 node dist/src/cli.js token mcp             # token for Claude
 ```
 
@@ -61,12 +61,15 @@ For the real deployment on Proxmox, follow [docs/vm-setup.md](docs/vm-setup.md).
 
 | Command | What it does |
 |---|---|
-| `serve [--host <addr>] [--port <n>] [--no-mcp]` | HTTP listener with `/v1/ingest` and `/mcp`. Bind it to the VM's Tailscale IP. |
+| `serve [--host <addr>] [--port <n>] [--no-mcp]` | HTTP listener with `/v1/ingest` and `/mcp` on 127.0.0.1:8765; `tailscale serve` publishes it to the tailnet over HTTPS |
 | `mcp` | MCP over stdio, for clients on the VM itself or over SSH |
-| `token ingest` / `token mcp` | Print a token, creating it on first use |
+| `token ingest <device>` | Print that device's ingest token, creating it on first use |
+| `token rotate <device>` / `token revoke <device>` / `token list` | Manage device tokens; changes apply without a restart |
+| `token mcp` | Print Claude's token, creating it on first use |
 
-The ingest token can only post and the MCP token can only read, so a lost phone cannot be used to read
-your messages through the hub.
+Ingest tokens can only post and the MCP token can only read, so a lost phone cannot be used to read
+your messages through the hub, and revoking its token leaves other devices working. Each message is
+stored with the name of the device whose token posted it.
 
 ## Tools
 
@@ -89,7 +92,7 @@ is not built yet.
 |---|---|
 | `MESSAGINGMCP_HOME` | `$XDG_DATA_HOME/messagingmcp` or `~/.local/share/messagingmcp`; the systemd unit uses `/var/lib/messagingmcp` |
 | `MESSAGINGMCP_STORE` | `$MESSAGINGMCP_HOME/store.sqlite` |
-| `MESSAGINGMCP_INGEST_TOKEN` | generated, stored in `$MESSAGINGMCP_HOME/ingest-token` |
+| (ingest tokens) | one file per device in `$MESSAGINGMCP_HOME/ingest-tokens/`, managed with `token` |
 | `MESSAGINGMCP_MCP_TOKEN` | generated, stored in `$MESSAGINGMCP_HOME/mcp-token` |
 | `MESSAGINGMCP_BLOCKLIST` | extra networks to drop, comma separated (Signal is always dropped) |
 

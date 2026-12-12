@@ -24,8 +24,8 @@ sequenceDiagram
     participant Phone as iPhone app
     participant Hub as hub server
     participant Store as message store
-    Phone->>Hub: POST /v1/ingest (ingest token, JSON)
-    Hub->>Hub: token check, size check, schema validation
+    Phone->>Hub: POST /v1/ingest over HTTPS (device token, JSON)
+    Hub->>Hub: find the device whose token matches, size check, schema validation
     Hub->>Hub: drop blocklisted networks, derive ids
     Hub->>Store: insertMany
     Hub-->>Phone: accepted, duplicates, blocked
@@ -34,23 +34,23 @@ sequenceDiagram
 | Route | Auth | Handler |
 |-------|------|---------|
 | `GET /v1/health` | none | inline |
-| `POST /v1/ingest` | ingest token | `handleIngest` |
+| `POST /v1/ingest` | a device's ingest token | `handleIngest` |
 | `POST /mcp` | MCP token | `handleMcp` (stateless Streamable HTTP; GET and DELETE return 405) |
 
-- `tokenMatches` hashes both sides and compares in constant time.
+- `ingestTokens` (from [[components/hub-runtime/configuration|Configuration]]) is read on every request, so new and revoked devices apply without a restart. `ingestDevice` compares the header against every device token with `tokenMatches` (hashed, constant time) and returns the owning device, which is stored with each item; any device name in the body is ignored.
 - `readJson` refuses bodies over 1 MB from Content-Length (413) before reading; `readBody` cuts off streamed bodies past the cap.
 - Items without an external id get a content-derived id ([[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]]).
 
 ## Key Files
 - `hub/src/hub-server.ts` — schema, conversion, routing
-- `hub/test/hub-server.test.ts` — auth, batching, dedup, blocklist, payload limits, MCP over HTTP, token separation, Tailscale address check (helpers `withServer`, `post`, `mcpClient`)
+- `hub/test/hub-server.test.ts` — auth, batching, dedup, blocklist, payload limits, MCP over HTTP, token separation, device taken from the token and revocation, Tailscale address check (helpers `withServer`, `post`, `mcpClient`)
 
 ## Key Symbols
 - `createHubServer`, `HubServerOptions`, `IngestItem` (zod schema), `IngestBody`, `toStoreMessages`, `isBlocked`
-- Helpers: `parseSentAt`, `tokenMatches`, `handleIngest`, `handleMcp`, `readJson`, `readBody`, `send`
+- Helpers: `parseSentAt`, `tokenMatches`, `ingestDevice`, `handleIngest`, `handleMcp`, `readJson`, `readBody`, `send`
 
 ## Dependencies
 - **Interfaces**: [[interfaces/companion-ingest-api|Companion Ingest API]], [[interfaces/mcp-tool-surface|MCP Tool Surface]]
-- **Decisions**: [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]]
+- **Decisions**: [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]], [[decisions/publish-with-tailscale-serve|Publish with Tailscale Serve]]
 - **Concepts**: [[concepts/untrusted-message-content|Untrusted Message Content]], [[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]
 - **Reference**: [[references/companion-protocol|Companion Protocol]], [[references/iphone-capture|iPhone Capture]]

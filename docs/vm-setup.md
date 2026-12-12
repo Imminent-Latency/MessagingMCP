@@ -1,13 +1,13 @@
 # Running the hub on a Proxmox VM
 
-The hub runs on a small Linux VM (or LXC container) and is reachable only over Tailscale. The iPhone
+The hub runs on a small Debian VM and is reachable only over Tailscale, over HTTPS. The iPhone
 app posts messages and notifications to it; Claude reads them through MCP. Nothing in it needs a Mac.
 
 None of these steps have been run on the real VM yet; they were checked on a generic Linux machine.
 
 ## 1. Create the VM
 
-Any current Debian or Ubuntu works. The hub is light: 1 vCPU, 512 MB RAM and a few GB of disk are
+Use a current Debian release. The hub is light: 1 vCPU, 512 MB RAM and a few GB of disk are
 plenty. Enable the Proxmox backup job for it, since the store holds your message history.
 
 ## 2. Install Node and Tailscale
@@ -19,10 +19,15 @@ sudo apt-get install -y nodejs git
 
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up
-tailscale ip -4        # note this address, e.g. 100.x.y.z
 ```
 
-In the Tailscale admin console, give the VM a name such as `hub` so MagicDNS resolves `hub` to it.
+In the Tailscale admin console:
+
+- Name the machine `hub`, so its address is `hub.<tailnet>.ts.net`.
+- Under DNS, make sure MagicDNS is on and enable **HTTPS Certificates**. `tailscale serve` needs both.
+
+Certificates are public: the name `hub.<tailnet>.ts.net` will appear in Certificate Transparency
+logs. The name is visible, but the machine is still reachable only from your tailnet.
 
 ## 3. Install the hub
 
@@ -34,41 +39,66 @@ sudo npm ci
 sudo npm run build
 ```
 
-## 4. Configure and start it
+## 4. Start the service
 
 ```sh
-echo "HUB_HOST=$(tailscale ip -4)" | sudo tee /etc/messagingmcp.env
-echo "HUB_PORT=8765" | sudo tee -a /etc/messagingmcp.env
 sudo cp /opt/messagingmcp/deploy/systemd/messagingmcp.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now messagingmcp
 journalctl -u messagingmcp -f
 ```
 
-Binding to the Tailscale address keeps the hub off your LAN and the internet. The listener is plain
-HTTP; Tailscale's WireGuard tunnel encrypts it in transit.
+The hub listens on 127.0.0.1:8765 only: nothing on your LAN can reach it.
 
-## 5. Get the two tokens
+## 5. Publish it to the tailnet over HTTPS
 
 ```sh
-sudo -u messagingmcp MESSAGINGMCP_HOME=/var/lib/messagingmcp \
-  node /opt/messagingmcp/hub/dist/src/cli.js token ingest   # goes into the iPhone app
-sudo -u messagingmcp MESSAGINGMCP_HOME=/var/lib/messagingmcp \
-  node /opt/messagingmcp/hub/dist/src/cli.js token mcp      # goes into Claude
+sudo tailscale serve --bg 8765
+tailscale serve status
 ```
 
-The ingest token can only post; the MCP token can only read. A lost phone therefore cannot be used to
-read your messages through the hub. To rotate a token, delete its file in /var/lib/messagingmcp and
-restart the service.
+This makes `https://hub.<tailnet>.ts.net` forward to the hub, with a certificate Tailscale obtains and
+renews. The setting survives reboots. The first request after enabling it can take a few seconds
+while the certificate is issued. Do not use `tailscale funnel`, which would publish it to the internet.
 
-## 6. Connect Claude
+## 6. Create tokens
+
+Define a helper for this shell session:
+
+```sh
+hub() { sudo -u messagingmcp MESSAGINGMCP_HOME=/var/lib/messagingmcp \
+  node --disable-warning=ExperimentalWarning /opt/messagingmcp/hub/dist/src/cli.js "$@"; }
+```
+
+Each device that posts gets its own ingest token:
+
+```sh
+hub token ingest liam-iphone     # goes into the iPhone app on that phone
+hub token list                   # devices that can post
+hub token rotate liam-iphone     # new token; the old one stops working
+hub token revoke liam-iphone     # that device can no longer post
+```
+
+Claude gets the MCP token:
+
+```sh
+hub token mcp
+```
+
+Ingest tokens can only post and the MCP token can only read, so a lost phone cannot be used to read
+your messages through the hub; revoke its token and the rest keep working. The hub stores each message
+with the name of the device whose token posted it. Token changes apply on the next request, without a
+restart. To rotate the MCP token, delete /var/lib/messagingmcp/mcp-token, restart the service, and
+run `hub token mcp` again.
+
+## 7. Connect Claude
 
 Claude must be on a machine in your tailnet.
 
-**Claude Code** (HTTP):
+**Claude Code**:
 
 ```sh
-claude mcp add --transport http messaging http://hub:8765/mcp \
+claude mcp add --transport http messaging https://hub.<tailnet>.ts.net/mcp \
   --header "Authorization: Bearer <mcp token>"
 ```
 
@@ -85,24 +115,22 @@ printf 'Authorization: Bearer <mcp token>\n' > ~/.messagingmcp-header && chmod 6
   "mcpServers": {
     "messaging": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://hub:8765/mcp",
-               "--header-file", "/Users/YOU/.messagingmcp-header", "--no-oauth", "--allow-http"]
+      "args": ["-y", "mcp-remote", "https://hub.<tailnet>.ts.net/mcp",
+               "--header-file", "/Users/YOU/.messagingmcp-header", "--no-oauth"]
     }
   }
 }
 ```
 
-`--allow-http` is needed because the hub speaks plain HTTP inside the tailnet; Tailscale encrypts it.
+**claude.ai and the Claude mobile apps** are not supported for now. They reach custom connectors from
+Anthropic's servers, which cannot reach a tailnet-only hub, and the plan is to confirm that messages
+are collected properly before considering any public endpoint. The hub may later move off the home
+network (for example to Fly) to limit the blast radius.
 
-**claude.ai and the Claude mobile apps** connect to custom connectors from Anthropic's servers, which
-cannot reach a Tailscale-only address. Using them would mean publishing the endpoint (for example
-with Tailscale Funnel) and putting OAuth in front of it. That is not set up; see the open decisions in
-the README.
-
-## 7. Check it
+## 8. Check it
 
 ```sh
-curl http://hub:8765/v1/health      # {"ok":true}
+curl https://hub.<tailnet>.ts.net/v1/health      # {"ok":true}
 ```
 
 Then post a test message as described in docs/companion-protocol.md and ask Claude to run

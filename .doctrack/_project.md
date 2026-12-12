@@ -49,22 +49,21 @@ Current phase: **complete**
 | Feature | Note | Description | Status |
 |---------|------|-------------|--------|
 | message-store | [[features/message-store|Message Store]] | SQLite store with FTS5 search, cursors and additive migrations | active |
-| companion-ingest | [[features/companion-ingest|Companion Ingest]] | HTTP listener: token-protected ingest for the iPhone app, plus the /mcp route | active |
+| companion-ingest | [[features/companion-ingest|Companion Ingest]] | HTTP listener: per-device-token ingest for the iPhone app, plus the /mcp route | active |
 | mcp-server | [[features/mcp-server|MCP Server]] | Read-only MCP tools over stdio or Streamable HTTP | active |
 | hub-runtime | [[features/hub-runtime|Hub Runtime]] | CLI, configuration and systemd deployment | active |
 
 ## Cross-Cutting Knowledge
 
 - **Concepts**: [[concepts/untrusted-message-content|Untrusted Message Content]], [[concepts/read-only-by-default|Read-Only by Default]], [[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]], [[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]
-- **Decisions**: [[decisions/host-hub-on-linux-vm|Host the Hub on a Linux VM]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]], [[decisions/ship-read-only-first|Ship Read-Only First]], [[decisions/chose-node-builtin-sqlite|Chose Node's Built-in SQLite]], [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]], [[decisions/split-daemon-and-mcp-processes|Split Daemon and MCP Processes (superseded)]], [[decisions/convert-apple-dates-in-sql|Convert Apple Dates in SQL (superseded)]]
+- **Decisions**: [[decisions/host-hub-on-linux-vm|Host the Hub on a Linux VM]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]], [[decisions/publish-with-tailscale-serve|Publish with Tailscale Serve]], [[decisions/ship-read-only-first|Ship Read-Only First]], [[decisions/chose-node-builtin-sqlite|Chose Node's Built-in SQLite]], [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]], [[decisions/split-daemon-and-mcp-processes|Split Daemon and MCP Processes (superseded)]], [[decisions/convert-apple-dates-in-sql|Convert Apple Dates in SQL (superseded)]]
 - **Interfaces**: [[interfaces/companion-ingest-api|Companion Ingest API]], [[interfaces/mcp-tool-surface|MCP Tool Surface]], [[interfaces/store-schema|Store Schema]]
 - **Guides**: [[guides/development|Development Guide]], [[guides/testing|Testing Guide]], [[guides/deployment|Deployment Guide]]
 - **References**: [[references/readme|README]], [[references/companion-protocol|Companion Protocol]], [[references/iphone-capture|iPhone Capture]], [[references/vm-setup|VM Setup]]
 
 ## Open Work
 - Not yet deployed on the Proxmox VM; the iPhone app does not exist yet.
-- claude.ai and mobile access would need a public endpoint with OAuth; not set up.
-- Plain HTTP needs an App Transport Security exception on iOS, or HTTPS via Tailscale; undecided.
+- claude.ai and mobile access is out of scope for now: no Funnel or OAuth until message collection is proven. The hub may later move off the home network (for example to Fly).
 - Sending, as drafts the user confirms, is planned but not built.
 
 ## File Registry
@@ -72,12 +71,13 @@ Current phase: **complete**
 | Source File | Feature | Component | Key symbols |
 |------------|---------|-----------|-------------|
 | hub/src/store.ts | message-store | — | `Store`, `NewMessage`, `StoredMessage`, `ConversationSummary`, `MessageKind`, `contentId`, `toFtsQuery`, `ADDED_COLUMNS`, `MESSAGE_COLUMNS`, `SCHEMA` |
-| hub/src/hub-server.ts | companion-ingest | — | `createHubServer`, `HubServerOptions`, `IngestItem`, `IngestBody`, `toStoreMessages`, `isBlocked`, `parseSentAt`, `tokenMatches`, `handleIngest`, `handleMcp`, `readJson`, `readBody`, `send` |
+| hub/src/hub-server.ts | companion-ingest | — | `createHubServer`, `HubServerOptions`, `IngestItem`, `IngestBody`, `toStoreMessages`, `isBlocked`, `parseSentAt`, `tokenMatches`, `ingestDevice`, `handleIngest`, `handleMcp`, `readJson`, `readBody`, `send` |
 | hub/src/mcp-server.ts | mcp-server | — | `createMcpServer`, `McpOptions`, `formatMessage`, `formatConversation`, `result`, `iso`, `UNTRUSTED_NOTE`, `READ_CURSOR` |
 | hub/src/cli.ts | hub-runtime | — | `main`, `isTailscaleAddress`, `isLoopback`, `isEntryPoint`, `flag`, `option`, `log`, `HELP` |
-| hub/src/config.ts | hub-runtime | [[components/hub-runtime/configuration|Configuration]] | `dataDir`, `storePath`, `blocklist`, `token`, `ingestToken`, `mcpToken` |
+| hub/src/config.ts | hub-runtime | [[components/hub-runtime/configuration|Configuration]] | `dataDir`, `storePath`, `blocklist`, `newToken`, `mcpToken`, `ingestToken`, `ingestTokens`, `rotateIngestToken`, `revokeIngestToken`, `isValidDeviceName`, `ingestTokenDir`, `deviceTokenPath`, `DEVICE_NAME` |
 | hub/test/helpers.ts | — | — | `tempDir` |
 | hub/test/store.test.ts | message-store | — | `msg` |
 | hub/test/hub-server.test.ts | companion-ingest | — | `withServer`, `post`, `mcpClient` |
 | hub/test/mcp.test.ts | mcp-server | — | `connect`, `payload` |
+| hub/test/config.test.ts | hub-runtime | [[components/hub-runtime/configuration|Configuration]] | — |
 | deploy/systemd/messagingmcp.service | hub-runtime | — | — |

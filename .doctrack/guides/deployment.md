@@ -18,10 +18,13 @@ A small Debian or Ubuntu VM with Node 22.13+ and Tailscale, named so MagicDNS re
 Clone the repository to the opt folder, run npm ci and npm run build in the hub folder, and create a system user for the service.
 
 ## 3. Run as a service
-Write the Tailscale IP and port to the service environment file, install the unit from the deploy folder, and enable it. Watch it with journalctl.
+Install the unit from the deploy folder and enable it; it listens on 127.0.0.1:8765. Watch it with journalctl.
+
+## 3b. Publish over HTTPS
+Enable MagicDNS and HTTPS certificates for the tailnet, then run `tailscale serve --bg 8765`. The hub is then at `https://hub.<tailnet>.ts.net`, for tailnet devices only. Never use Funnel.
 
 ## 4. Hand out tokens
-The ingest token goes into the iPhone app; the MCP token goes into Claude.
+Create one ingest token per device with `token ingest <device>` and put it in that device's app; revoke a lost device with `token revoke <device>`. The MCP token goes into Claude.
 
 ## 5. Connect Claude
 Claude Code adds the HTTP endpoint with an Authorization header. Claude Desktop uses the mcp-remote bridge with a header file. claude.ai and mobile are not supported while the hub stays tailnet-only ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).

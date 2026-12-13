@@ -59,12 +59,14 @@ Current phase: **complete**
 - **Decisions**: [[decisions/host-hub-on-linux-vm|Host the Hub on a Linux VM]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]], [[decisions/publish-with-tailscale-serve|Publish with Tailscale Serve]], [[decisions/ship-read-only-first|Ship Read-Only First]], [[decisions/chose-node-builtin-sqlite|Chose Node's Built-in SQLite]], [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]], [[decisions/split-daemon-and-mcp-processes|Split Daemon and MCP Processes (superseded)]], [[decisions/convert-apple-dates-in-sql|Convert Apple Dates in SQL (superseded)]]
 - **Interfaces**: [[interfaces/companion-ingest-api|Companion Ingest API]], [[interfaces/mcp-tool-surface|MCP Tool Surface]], [[interfaces/store-schema|Store Schema]]
 - **Guides**: [[guides/development|Development Guide]], [[guides/testing|Testing Guide]], [[guides/deployment|Deployment Guide]]
-- **References**: [[references/readme|README]], [[references/companion-protocol|Companion Protocol]], [[references/iphone-capture|iPhone Capture]], [[references/vm-setup|VM Setup]]
+- **References**: [[references/readme|README]], [[references/companion-protocol|Companion Protocol]], [[references/iphone-capture|iPhone Capture]], [[references/vm-setup|VM Setup]], [[references/sending-design|Sending Design]], [[references/bridges-plan|Bridges Plan]], [[references/notification-capture|Notification Capture]]
 
 ## Open Work
+- Watch only: support the Personal Agent Protocol (Sierra's "Poppy", poppy.json) if it becomes a standard; nothing to build yet (see README).
+- Capturing every phone notification is designed but not built: iOS 27 Shortcuts automation plus an ANCS relay, tagging, classification and agent read tools ([[references/notification-capture|Notification Capture]]).
 - Not yet deployed on the Proxmox VM; the iPhone app does not exist yet.
 - claude.ai and mobile access is out of scope for now: no Funnel or OAuth until message collection is proven. The hub may later move off the home network (for example to Fly).
-- Sending, as drafts the user confirms, is planned but not built.
+- Two-way messaging is designed but not built: drafts approved per message in the iPhone app, then sent by the phone route or the hub route through self-hosted mautrix bridges ([[references/sending-design|Sending Design]], [[references/bridges-plan|Bridges Plan]]).
 
 ## File Registry
 

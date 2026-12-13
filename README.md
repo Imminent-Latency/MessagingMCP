@@ -5,7 +5,8 @@ in your tailnet: the IosMessagingHub iPhone app forwards messages and notificati
 them in a local SQLite store, and Claude reads them over MCP.
 
 The hub is **read-only** towards every messaging network: Claude can list, search and read, but
-nothing can be sent. Sending will come later, as drafts that you confirm.
+nothing can be sent. Two-way messaging is designed but not built: drafts you approve per message on
+the phone ([docs/sending-design.md](docs/sending-design.md)).
 
 ```
 iPhone app ──HTTPS /v1/ingest──▶ hub on Proxmox VM (tailscale serve) ◀──HTTPS /mcp── Claude
@@ -103,6 +104,13 @@ Architecture, design decisions and contracts live in `.doctrack/`, a knowledge g
 folder as a vault in Obsidian to browse the graph. Coding agents follow `AGENTS.md`, which tells them
 to update the vault after code changes. With the `doctrack` CLI installed, `doctrack coverage` and
 `doctrack validate --all` check that the docs still match the code.
+
+## Future (watch only)
+
+- **Personal Agent Protocol (PAP).** A proposed protocol for personal agents, reportedly from Sierra
+  (nicknamed "Poppy", with a `poppy.json` description file). Meta's Muse is reported to use it; OpenAI
+  adoption is unconfirmed. None of this is verified here. The hub should support it **if it becomes a
+  standard**. Nothing to build yet; revisit when there is a published spec and wider adoption.
 
 ## Status
 

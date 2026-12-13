@@ -1,6 +1,7 @@
 # Capturing all phone notifications (design, not built)
 
-Status: design, 12 December 2026. Nothing is built or tried on a device. The iOS facts come from
+Status: design, 12 December 2026 (routes researched further on 13 December). Nothing is built or
+tried on a device. The iOS facts come from
 Apple's WWDC 2026 material as reported by reviewers, plus third-party reports. Each item marked
 "verify" needs a check on Liam's iPhone.
 
@@ -104,7 +105,7 @@ Rules come first; a model only handles the rest.
      contacts are important;
    - "sale", "% off", "deal", "limited time", "we miss you" and promo codes are marketing.
 4. **Model, for what the rules leave undecided:** a small classifier run **on the hub VM**, so
-   notification text is not sent anywhere for sorting. Which model is open. It records a
+   notification text is not sent anywhere for sorting. Liam chose this. Which model is still open. It records a
    confidence, and low-confidence items stay "routine".
 5. **Feedback:** reclassifying an item in the phone app updates the overrides, so the rules improve.
 
@@ -126,7 +127,7 @@ the usual additive way:
 | `duplicate_of` | id of the message this duplicates (a bridged message, or the same notification via the other route) |
 | `capture_route` | shortcuts or ancs |
 
-**Retention** (proposed): marketing kept for 30 days, routine for 1 year, important indefinitely.
+**Retention** (agreed): marketing kept for 30 days, routine for 1 year, important indefinitely.
 One-time codes are redacted as above. Old items are purged by a daily job.
 
 ## MCP read surface for agents
@@ -155,9 +156,52 @@ third-party text.
   - `app_name`, the display name if the capture knows it.
 - **Classification is done by the hub**, never by the sender.
 
+## All routes checked (13 December 2026)
+
+Liam asked why the app can't see what a Bluetooth relay sees, whether Screen Time could help, and
+what other routes exist.
+
+**Why the app can't see notifications but a Bluetooth relay can.** iOS keeps each app's data away
+from every other app, and notifications count as the sending app's data. Apple made one deliberate
+exception: notifications are shared with Bluetooth accessories (watches, car systems), and Liam
+allows that once per accessory with the "Share System Notifications" switch.
+
+An app on the iPhone cannot use that door itself, not even by connecting to its own phone. An Apple
+engineer has said iOS apps can neither offer nor consume ANCS, by design, and iOS hides its own
+system services from apps' Bluetooth scans. The accessory has to be a separate device.
+
+| Route | What it captures | Limits | Effort | Risk |
+|---|---|---|---|---|
+| **iOS 27 Shortcuts "Notification" automation** | Title, subtitle and body for apps Liam picks | Liam is on the iOS 27 developer beta, so it exists now but may change before release. Apps are picked one by one. Best-effort (one report: 7 of 10 delivered). | Low | None: it's his own automation, and the app's "Forward notification" action is an ordinary App Intent |
+| **ANCS relay** (Raspberry Pi, or a Bluetooth dongle on the Proxmox box) | Every notification shown, with app id and Apple category | Bluetooth range only, so at home. Catches up on reconnect from what is still in Notification Center. | Medium | None; this is the supported accessory route |
+| **Mac relay** ("iPhone notifications on Mac", set up with iPhone Mirroring, macOS 15 or later) | Apple says the Mac gets the iPhone's notifications **even when the phone is not nearby**, controlled per app with "Show on Mac". A small Mac program could read the Mac's Notification Center database and forward each entry. | Needs an always-on Mac, plus Full Disk Access for the reader. **Unverified** whether iPhone notifications are stored in that database. Undocumented format that macOS updates may change. Not available in the EU. | Medium | No account risk; a personal tool, not for the App Store |
+| **Screen Time APIs** (FamilyControls, DeviceActivity, ManagedSettings, DeviceActivityReport) | Usage only: time per app, pickups, possibly notification counts. Apps appear as opaque tokens. **No notification content.** | The report extension is sandboxed with no network and no shared storage; Apple says data cannot leave it, by design. Only threshold events reach the app. | — | **Not usable** for capture |
+| **Apple Watch** | The watch receives iPhone notifications | Watch apps only see their own notifications | — | Not usable |
+| **Focus filters, Live Activities** | Change or show the app's own content | Only the app's own content | — | Not usable |
+| **MDM or supervised device** | Can manage notification settings | No access to notification content | — | Not usable |
+| **Accessibility** | — | iOS has no API for one app to read the screen or other apps (unlike Android) | — | Not usable |
+| **iCloud** | — | Notifications are not synced through iCloud | — | Not usable (the Mac relay uses Continuity, not iCloud) |
+| **Second device (Android)** | Android apps can read all notifications on that Android phone | Only for apps on that phone, not the iPhone's; the bridges already cover the chat apps | High | Low value |
+| **Email** | Many services email the same updates (orders, banks, travel) | Not phone notifications, but overlapping content; could come in through an email connector | Low | Optional complement |
+| **iOS 27 Apple Intelligence extensions / system MCP** | Blogs report iOS 27 lets users pick a third-party AI (including Claude) for Siri, and adds system-wide MCP | **Unknown** whether any notification content reaches that provider | — | Watch item, not a route yet |
+
+**Conclusion:** three routes can capture content.
+
+1. **Shortcuts automation:** now, everywhere.
+2. **ANCS relay:** home, complete.
+3. **Mac relay:** everywhere, all apps, if the database check works out.
+
+Everything else either sees no content or keeps it locked on the device.
+
+## Decisions (13 December 2026)
+
+1. Liam's iPhone is on the **iOS 27 developer beta**, so the Shortcuts route is available.
+2. ANCS relay: not decided yet.
+3. Retention and one-time-code redaction as proposed: **agreed**.
+4. A **small local classifier** on the hub: **agreed**.
+
 ## Open questions for Liam
 
-1. Is his iPhone on iOS 27? That decides whether the Shortcuts route exists.
-2. Add the ANCS relay at home, and on what: a Raspberry Pi, or a Bluetooth dongle on the Proxmox box?
-3. Are the proposed retention periods right, and is redacting one-time codes after 10 minutes right?
-4. A local classifier model on the hub, or rules only to start?
+1. Add the ANCS relay at home, and on what: a Raspberry Pi, or a Bluetooth dongle on the Proxmox box?
+2. Try the Mac relay? It needs an always-on Mac and a one-off check that forwarded iPhone
+   notifications land in the Mac's Notification Center database.

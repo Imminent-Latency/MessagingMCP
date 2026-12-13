@@ -196,12 +196,12 @@ Everything else either sees no content or keeps it locked on the device.
 ## Decisions (13 December 2026)
 
 1. Liam's iPhone is on the **iOS 27 developer beta**, so the Shortcuts route is available.
-2. ANCS relay: not decided yet.
+2. **Start with the Shortcuts automation.** Add the ANCS relay later, and only if the hub shows gaps.
+   Leave the Mac relay for later.
 3. Retention and one-time-code redaction as proposed: **agreed**.
 4. A **small local classifier** on the hub: **agreed**.
 
 ## Open questions for Liam
 
-1. Add the ANCS relay at home, and on what: a Raspberry Pi, or a Bluetooth dongle on the Proxmox box?
-2. Try the Mac relay? It needs an always-on Mac and a one-off check that forwarded iPhone
-   notifications land in the Mac's Notification Center database.
+None for capture right now. The ANCS relay and the Mac relay come back only if the Shortcuts route
+shows gaps.

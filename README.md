@@ -105,6 +105,13 @@ folder as a vault in Obsidian to browse the graph. Coding agents follow `AGENTS.
 to update the vault after code changes. With the `doctrack` CLI installed, `doctrack coverage` and
 `doctrack validate --all` check that the docs still match the code.
 
+## Future (watch only)
+
+- **Personal Agent Protocol (PAP).** A proposed protocol for personal agents, reportedly from Sierra
+  (nicknamed "Poppy", with a `poppy.json` description file). Meta's Muse is reported to use it; OpenAI
+  adoption is unconfirmed. None of this is verified here. The hub should support it **if it becomes a
+  standard**. Nothing to build yet; revisit when there is a published spec and wider adoption.
+
 ## Status
 
 Tested on Linux, including MCP over HTTP end to end. Not yet deployed on the Proxmox VM, and the

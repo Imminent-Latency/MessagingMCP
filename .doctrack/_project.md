@@ -62,6 +62,7 @@ Current phase: **complete**
 - **References**: [[references/readme|README]], [[references/companion-protocol|Companion Protocol]], [[references/iphone-capture|iPhone Capture]], [[references/vm-setup|VM Setup]], [[references/sending-design|Sending Design]], [[references/bridges-plan|Bridges Plan]], [[references/notification-capture|Notification Capture]]
 
 ## Open Work
+- Watch only: support the Personal Agent Protocol (Sierra's "Poppy", poppy.json) if it becomes a standard; nothing to build yet (see README).
 - Capturing every phone notification is designed but not built: iOS 27 Shortcuts automation plus an ANCS relay, tagging, classification and agent read tools ([[references/notification-capture|Notification Capture]]).
 - Not yet deployed on the Proxmox VM; the iPhone app does not exist yet.
 - claude.ai and mobile access is out of scope for now: no Funnel or OAuth until message collection is proven. The hub may later move off the home network (for example to Fly).

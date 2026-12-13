@@ -1,28 +1,39 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Store } from "./store.js";
 import { createMcpServer } from "./mcp-server.js";
-import { createIngestServer } from "./ingest-server.js";
-import { syncImessage } from "./sources/imessage.js";
-import { loadContactNames } from "./sources/contacts.js";
-import { addressBookDir, blocklist, chatDbPath, ingestToken, storePath } from "./config.js";
+import { createHubServer } from "./hub-server.js";
+import {
+  blocklist,
+  ingestToken,
+  ingestTokens,
+  mcpToken,
+  revokeIngestToken,
+  rotateIngestToken,
+  storePath,
+} from "./config.js";
 
 const HELP = `messagingmcp <command> [options]
 
 Commands
-  mcp                  Run the MCP server on stdio (what Claude Desktop or Claude Code launches).
-                         --sync-imessage   also pull new iMessages before each read (needs Full Disk Access)
-  daemon               Keep the store up to date: poll chat.db and, if enabled, serve the companion endpoint.
-                         --no-imessage     do not read chat.db
-                         --ingest          serve the companion ingest endpoint
-                         --host <addr>     address to bind the endpoint (default 127.0.0.1)
+  serve                Run the hub's HTTP listener: the ingest endpoint for the iPhone app and,
+                       unless --no-mcp, MCP over HTTP for Claude.
+                       Publish it to the tailnet with: tailscale serve --bg 8765
+                         --host <addr>     address to bind (default 127.0.0.1)
                          --port <n>        port (default 8765)
-                         --interval <s>    chat.db poll interval in seconds (default 5)
-  sync-imessage        Pull new iMessages once and exit.
-  token                Print the companion ingest token (created on first use).
+                         --no-mcp          do not serve /mcp
+  mcp                  Run the MCP server on stdio, e.g. over SSH: ssh hub messagingmcp mcp
+  token ingest <device>  Print the ingest token for one device, e.g. liam-iphone (created on first use).
+  token rotate <device>  Replace a device's ingest token.
+  token revoke <device>  Delete a device's ingest token; that device can no longer post.
+  token list             List devices that have an ingest token.
+  token mcp              Print the token Claude sends to /mcp (created on first use).
+Token changes apply on the next request; no restart needed.
 `;
 
-// Everything except MCP protocol traffic goes to stderr, because stdout carries the protocol.
+// Everything except MCP protocol traffic goes to stderr, because stdout carries the protocol in stdio mode.
 const log = (line: string) => process.stderr.write(`[${new Date().toISOString()}] ${line}\n`);
 
 function flag(args: string[], name: string): boolean {
@@ -34,83 +45,95 @@ function option(args: string[], name: string, fallback: string): string {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 }
 
-function makeImessageSync(store: Store) {
-  let contacts = loadContactNames(addressBookDir());
-  let contactsLoadedAt = Date.now();
-  let lastError = "";
-  return () => {
-    if (Date.now() - contactsLoadedAt > 10 * 60_000) {
-      contacts = loadContactNames(addressBookDir());
-      contactsLoadedAt = Date.now();
-    }
-    try {
-      const r = syncImessage(store, chatDbPath(), { contacts });
-      if (r.inserted) log(`imessage: ${r.inserted} new message(s)`);
-      lastError = "";
-    } catch (err) {
-      const msg = (err as Error).message;
-      if (msg !== lastError) {
-        log(
-          `imessage: cannot read ${chatDbPath()}: ${msg}. ` +
-            "Grant Full Disk Access to the app that runs the hub (System Settings > Privacy & Security).",
-        );
-        lastError = msg;
-      }
-    }
-  };
+function isLoopback(host: string): boolean {
+  return host === "127.0.0.1" || host === "localhost" || host === "::1";
+}
+
+/** Tailscale hands out addresses from 100.64.0.0/10 (IPv4) and fd7a:115c:a1e0::/48 (IPv6). */
+export function isTailscaleAddress(host: string): boolean {
+  if (host.toLowerCase().startsWith("fd7a:115c:a1e0:")) return true;
+  const m = host.match(/^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  return Boolean(m && Number(m[1]) >= 64 && Number(m[1]) <= 127);
 }
 
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
   switch (command) {
+    case "serve": {
+      const host = option(args, "--host", "127.0.0.1");
+      const port = Number(option(args, "--port", "8765"));
+      const serveMcp = !flag(args, "--no-mcp");
+      const store = new Store(storePath());
+      const server = createHubServer({
+        store,
+        ingestTokens,
+        mcpToken: serveMcp ? mcpToken() : undefined,
+        blocklist: blocklist(),
+        log,
+      });
+      server.on("error", (err: NodeJS.ErrnoException) => {
+        log(
+          err.code === "EADDRINUSE"
+            ? `serve: port ${port} on ${host} is already in use (is another hub running?). Pick one with --port.`
+            : err.code === "EADDRNOTAVAIL"
+              ? `serve: ${host} is not an address of this machine. Is Tailscale up? Check with: tailscale ip -4`
+              : `serve: ${err.message}`,
+        );
+        process.exit(1);
+      });
+      server.listen(port, host, () => {
+        log(`serve: ingest on http://${host}:${port}/v1/ingest`);
+        if (serveMcp) log(`serve: MCP on http://${host}:${port}/mcp`);
+        log(`serve: store ${storePath()}`);
+        const devices = [...ingestTokens().keys()];
+        log(
+          devices.length
+            ? `serve: devices with ingest tokens: ${devices.join(", ")}`
+            : "serve: no device can post yet. Create a token with: messagingmcp token ingest <device>",
+        );
+      });
+      if (!isLoopback(host) && !isTailscaleAddress(host)) {
+        log(
+          `serve: warning: ${host} is neither loopback nor a Tailscale address. The listener is plain HTTP, ` +
+            "so message content would cross that network unencrypted. Bind 127.0.0.1 and use tailscale serve.",
+        );
+      }
+      return;
+    }
     case "mcp": {
       const store = new Store(storePath());
-      const beforeRead = flag(args, "--sync-imessage") ? makeImessageSync(store) : undefined;
-      const server = createMcpServer({ store, beforeRead });
-      await server.connect(new StdioServerTransport());
+      await createMcpServer({ store }).connect(new StdioServerTransport());
       log(`mcp: serving ${storePath()} on stdio`);
       return;
     }
-    case "daemon": {
-      const store = new Store(storePath());
-      if (!flag(args, "--no-imessage")) {
-        const sync = makeImessageSync(store);
-        const interval = Math.max(1, Number(option(args, "--interval", "5"))) * 1000;
-        sync();
-        setInterval(sync, interval);
-        log(`daemon: polling ${chatDbPath()} every ${interval / 1000}s`);
-      }
-      if (flag(args, "--ingest")) {
-        const host = option(args, "--host", "127.0.0.1");
-        const port = Number(option(args, "--port", "8765"));
-        const server = createIngestServer({ store, token: ingestToken(), blocklist: blocklist(), log });
-        server.on("error", (err: NodeJS.ErrnoException) => {
-          log(
-            err.code === "EADDRINUSE"
-              ? `daemon: port ${port} on ${host} is already in use (is another hub running?). Pick one with --port.`
-              : `daemon: companion endpoint failed: ${err.message}`,
-          );
-          process.exit(1);
-        });
-        server.listen(port, host, () => log(`daemon: companion endpoint on http://${host}:${port}/v1/ingest`));
-        if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1") {
-          log(
-            "daemon: warning: the endpoint is plain HTTP. Bind it to a Tailscale address or put it behind " +
-              "TLS so message content is not readable on your network.",
-          );
-        }
-      }
-      return;
-    }
-    case "sync-imessage": {
-      const store = new Store(storePath());
-      const r = syncImessage(store, chatDbPath(), { contacts: loadContactNames(addressBookDir()) });
-      log(`imessage: scanned ${r.scanned}, inserted ${r.inserted}, cursor at ROWID ${r.lastRowId}`);
-      store.close();
-      return;
-    }
     case "token": {
-      process.stdout.write(ingestToken() + "\n");
+      const [which, device] = args;
+      const usage = () => {
+        process.stderr.write("Usage: messagingmcp token ingest|rotate|revoke <device> | token list | token mcp\n");
+        process.exitCode = 1;
+      };
+      try {
+        if (which === "mcp") {
+          process.stdout.write(mcpToken() + "\n");
+        } else if (which === "list") {
+          for (const name of ingestTokens().keys()) process.stdout.write(name + "\n");
+        } else if ((which === "ingest" || which === "rotate" || which === "revoke") && device) {
+          if (which === "ingest") process.stdout.write(ingestToken(device) + "\n");
+          if (which === "rotate") process.stdout.write(rotateIngestToken(device) + "\n");
+          if (which === "revoke") {
+            if (revokeIngestToken(device)) log(`token: revoked ${device}`);
+            else {
+              log(`token: ${device} has no ingest token`);
+              process.exitCode = 1;
+            }
+          }
+        } else {
+          usage();
+        }
+      } catch (err) {
+        log(`token: ${(err as Error).message}`);
+        process.exitCode = 1;
+      }
       return;
     }
     default:
@@ -119,7 +142,20 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  log(`fatal: ${(err as Error).stack ?? err}`);
-  process.exit(1);
-});
+/** True when this file is the program being run, including through the npm bin symlink. */
+function isEntryPoint(): boolean {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+// Run only when executed directly, so tests can import helpers without starting the CLI.
+if (isEntryPoint()) {
+  main().catch((err) => {
+    log(`fatal: ${(err as Error).stack ?? err}`);
+    process.exit(1);
+  });
+}

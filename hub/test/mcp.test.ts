@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Store } from "../src/store.js";
 import { createMcpServer } from "../src/mcp-server.js";
-import { tempDir } from "./fixtures.js";
+import { tempDir } from "./helpers.js";
 
 async function connect(store: Store) {
   const server = createMcpServer({ store });

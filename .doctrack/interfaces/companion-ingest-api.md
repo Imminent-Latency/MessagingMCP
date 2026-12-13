@@ -3,7 +3,7 @@ type: interface
 implementors:
   - companion-ingest
 consumers:
-  - companion devices
+  - IosMessagingHub iPhone app
 last_updated: "2026-12-12"
 status: active
 tags:
@@ -37,18 +37,19 @@ classDiagram
 ```
 
 - `GET /v1/health` returns ok with no auth.
-- `POST /v1/ingest` takes one item or an items array (1 to 200) with a bearer token.
-- Only `network` is required (1 to 128 chars, stored lower-cased). `kind` is message (default) or notification. `body` is at most 20,000 chars. `sent_at` accepts ISO 8601 or Unix seconds or milliseconds and defaults to receipt time.
+- `POST /v1/ingest` takes one item or an items array (1 to 200) with the posting device's own ingest token, over HTTPS at the VM's MagicDNS name.
+- Only `network` is required (1 to 128 chars, stored lower-cased; an app bundle id for notifications, sms or imessage for Messages). `kind` is message (default) or notification. `body` is at most 20,000 chars. `sent_at` accepts ISO 8601 or Unix seconds or milliseconds and defaults to receipt time. `external_id` is recommended. `device` is accepted but ignored: the stored device is the one that owns the token.
 - `chat_id` falls back to sender, then sender name, then network.
+- Notifications map as: bundle id to network, title to sender_name, subtitle to chat_name, body to body.
 
 ## Implementors
 - [[features/companion-ingest|Companion Ingest]]
 
 ## Consumers
-- Companion devices described in [[references/iphone-capture|iPhone Capture]]
+- The IosMessagingHub iPhone app and Shortcuts automations ([[references/iphone-capture|iPhone Capture]])
 
 ## Validation rules
-- 401 without a valid token; 400 for invalid JSON or schema; 413 over 1 MB.
+- 401 without a valid, unrevoked device token (the MCP token is refused here); 400 for invalid JSON or schema; 413 over 1 MB.
 - Blocklisted networks are dropped ([[decisions/drop-signal-at-ingest|Drop Signal at Ingest]]).
 - Dedup per [[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]].
-- Human-facing copy: [[references/companion-protocol|Companion Protocol]].
+- Changes must be additive or go to a new path version. Human-facing copy: [[references/companion-protocol|Companion Protocol]].

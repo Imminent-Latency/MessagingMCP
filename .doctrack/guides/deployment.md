@@ -7,25 +7,27 @@ tags:
   - doctrack/status/active
   - doctrack/audience/human
 ---
-# Deployment Guide (your Mac)
+# Deployment Guide (Proxmox VM)
 
-## 1. Build
-Follow [[guides/development|Development Guide]] steps 1 and 2 on the Mac.
+The full walkthrough is docs/vm-setup.md ([[references/vm-setup|VM Setup]]). In short:
 
-## 2. Grant Full Disk Access
-System Settings, Privacy & Security, Full Disk Access: add the app that runs the daemon (Terminal while testing, the node binary when run from launchd). This permission covers far more than Messages; run nothing else under it.
+## 1. Prepare the VM
+A small Debian or Ubuntu VM with Node 22.13+ and Tailscale, named so MagicDNS resolves it (for example `hub`).
 
-## 3. Keep the daemon running
-Copy the LaunchAgent template from the docs launchd folder into your LaunchAgents folder, replace the paths, then load it:
+## 2. Install
+Clone the repository to the opt folder, run npm ci and npm run build in the hub folder, and create a system user for the service.
 
-```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.messagingmcp.hub.plist
-```
+## 3. Run as a service
+Install the unit from the deploy folder and enable it; it listens on 127.0.0.1:8765. Watch it with journalctl.
 
-Add the ingest flag and a Tailscale host to the daemon arguments only when a companion device needs to post.
+## 3b. Publish over HTTPS
+Enable MagicDNS and HTTPS certificates for the tailnet, then run `tailscale serve --bg 8765`. The hub is then at `https://hub.<tailnet>.ts.net`, for tailnet devices only. Never use Funnel.
 
-## 4. Connect Claude
-Register the mcp command with Claude Desktop (claude_desktop_config.json) or Claude Code (claude mcp add). The MCP server reads only the hub's store and needs no Full Disk Access.
+## 4. Hand out tokens
+Create one ingest token per device with `token ingest <device>` and put it in that device's app; revoke a lost device with `token revoke <device>`. The MCP token goes into Claude.
 
-## 5. Check it
-Ask Claude to run list_sources. A zero iMessage count usually means Full Disk Access is missing; the daemon log says so.
+## 5. Connect Claude
+Claude Code adds the HTTP endpoint with an Authorization header. Claude Desktop uses the mcp-remote bridge with a header file. claude.ai and mobile are not supported while the hub stays tailnet-only ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).
+
+## 6. Check it
+The health route returns ok; a test post appears in list_new_messages.

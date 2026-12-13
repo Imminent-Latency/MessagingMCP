@@ -22,6 +22,7 @@ function formatMessage(m: StoredMessage) {
     from: m.is_from_me ? "me" : m.sender_name ?? m.sender,
     sender_handle: m.is_from_me ? null : m.sender,
     sent_at: iso(m.sent_at),
+    via_device: m.device,
     body: m.body,
   };
 }
@@ -52,20 +53,18 @@ function result(payload: unknown) {
 
 export interface McpOptions {
   store: Store;
-  /** Called before each read so the store can pick up new messages, e.g. an incremental chat.db sync. */
-  beforeRead?: () => void;
 }
 
 /**
  * The MCP server Claude talks to. Version 0.1 is deliberately read-only towards every messaging
  * network: the only write is `mark_read`, which moves the hub's own "seen" cursor.
  */
-export function createMcpServer({ store, beforeRead = () => {} }: McpOptions): McpServer {
+export function createMcpServer({ store }: McpOptions): McpServer {
   const server = new McpServer({ name: "messagingmcp", version: "0.1.0" });
   const network = z
     .string()
     .optional()
-    .describe('Limit to one network, e.g. "imessage", "sms", "whatsapp". See list_sources for the values present.');
+    .describe('Limit to one network, e.g. "sms" or an app id such as "net.whatsapp.whatsapp". See list_sources for the values present.');
 
   server.registerTool(
     "list_sources",
@@ -77,7 +76,6 @@ export function createMcpServer({ store, beforeRead = () => {} }: McpOptions): M
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async () => {
-      beforeRead();
       const cursor = Number(store.getState(READ_CURSOR) ?? "0");
       return result({
         unread: store.countNewMessages(cursor),
@@ -102,7 +100,6 @@ export function createMcpServer({ store, beforeRead = () => {} }: McpOptions): M
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ since_id, limit, network }) => {
-      beforeRead();
       const cursor = since_id ?? Number(store.getState(READ_CURSOR) ?? "0");
       const messages = store.newMessages(cursor, limit, network);
       const remaining = store.countNewMessages(cursor, network) - messages.length;
@@ -144,7 +141,6 @@ export function createMcpServer({ store, beforeRead = () => {} }: McpOptions): M
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ limit, network }) => {
-      beforeRead();
       return result({ conversations: store.recentConversations(limit, network).map(formatConversation) });
     },
   );
@@ -165,7 +161,6 @@ export function createMcpServer({ store, beforeRead = () => {} }: McpOptions): M
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ network, chat_id, limit, before_id }) => {
-      beforeRead();
       const messages = store.conversation(network, chat_id, limit, before_id);
       return result({
         network,
@@ -191,7 +186,6 @@ export function createMcpServer({ store, beforeRead = () => {} }: McpOptions): M
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ query, limit, network }) => {
-      beforeRead();
       return result({ query, messages: store.search(query, limit, network).map(formatMessage) });
     },
   );

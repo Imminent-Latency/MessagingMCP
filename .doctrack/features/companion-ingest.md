@@ -3,8 +3,8 @@ feature: companion-ingest
 type: feature
 doctrack_version: "4.0.0"
 files:
-  - hub/src/ingest-server.ts
-  - hub/test/ingest.test.ts
+  - hub/src/hub-server.ts
+  - hub/test/hub-server.test.ts
 last_updated: "2026-12-12"
 status: active
 tags:
@@ -15,37 +15,42 @@ tags:
 # Companion Ingest
 
 ## Purpose
-An authenticated HTTP endpoint where devices that see messages the Mac cannot read (an iPhone Shortcuts automation, a native companion app, a Bluetooth notification relay) post them into the [[features/message-store|Message Store]].
+The hub's HTTP listener. Its main job is the ingest endpoint where the IosMessagingHub iPhone app (or a Shortcuts automation) posts messages and notifications into the [[features/message-store|Message Store]]. The same listener also carries the `/mcp` route for [[features/mcp-server|MCP Server]], each behind its own token.
 
 ## Architecture
 
 ```mermaid
 sequenceDiagram
-    participant Device as Companion device
-    participant Hub as ingest server
+    participant Phone as iPhone app
+    participant Hub as hub server
     participant Store as message store
-    Device->>Hub: POST /v1/ingest (Bearer token, JSON)
-    Hub->>Hub: size check, token check, schema validation
+    Phone->>Hub: POST /v1/ingest over HTTPS (device token, JSON)
+    Hub->>Hub: find the device whose token matches, size check, schema validation
     Hub->>Hub: drop blocklisted networks, derive ids
     Hub->>Store: insertMany
-    Hub-->>Device: accepted, duplicates, blocked
+    Hub-->>Phone: accepted, duplicates, blocked
 ```
 
-- Token comparison hashes both sides and uses a constant-time compare.
-- Requests over 1 MB are refused with 413 from the Content-Length header before reading; streamed bodies that exceed it are cut off.
-- Items without an external id get a content-derived id so retries and double-fired automations store once ([[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]]).
+| Route | Auth | Handler |
+|-------|------|---------|
+| `GET /v1/health` | none | inline |
+| `POST /v1/ingest` | a device's ingest token | `handleIngest` |
+| `POST /mcp` | MCP token | `handleMcp` (stateless Streamable HTTP; GET and DELETE return 405) |
+
+- `ingestTokens` (from [[components/hub-runtime/configuration|Configuration]]) is read on every request, so new and revoked devices apply without a restart. `ingestDevice` compares the header against every device token with `tokenMatches` (hashed, constant time) and returns the owning device, which is stored with each item; any device name in the body is ignored.
+- `readJson` refuses bodies over 1 MB from Content-Length (413) before reading; `readBody` cuts off streamed bodies past the cap.
+- Items without an external id get a content-derived id ([[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]]).
 
 ## Key Files
-- `hub/src/ingest-server.ts` — schema, conversion and HTTP server
-- `hub/test/ingest.test.ts` — auth, batching, dedup, blocklist, malformed and oversized payloads
+- `hub/src/hub-server.ts` — schema, conversion, routing
+- `hub/test/hub-server.test.ts` — auth, batching, dedup, blocklist, payload limits, MCP over HTTP, token separation, device taken from the token and revocation, Tailscale address check (helpers `withServer`, `post`, `mcpClient`)
 
 ## Key Symbols
-- `IngestItem` (zod schema), `toStoreMessages`, `isBlocked`, `createIngestServer`, `IngestServerOptions`
-- Helpers: `parseSentAt` (ISO, seconds or milliseconds), `tokenMatches` (constant-time bearer check), `readBody` (size-capped body reader), `send` (JSON responses)
-- Tests start a real server on a random port with `withServer` and call it through `post`
+- `createHubServer`, `HubServerOptions`, `IngestItem` (zod schema), `IngestBody`, `toStoreMessages`, `isBlocked`
+- Helpers: `parseSentAt`, `tokenMatches`, `ingestDevice`, `handleIngest`, `handleMcp`, `readJson`, `readBody`, `send`
 
 ## Dependencies
-- **Interfaces**: [[interfaces/companion-ingest-api|Companion Ingest API]]
-- **Decisions**: [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]]
-- **Concepts**: [[concepts/untrusted-message-content|Untrusted Message Content]]
+- **Interfaces**: [[interfaces/companion-ingest-api|Companion Ingest API]], [[interfaces/mcp-tool-surface|MCP Tool Surface]]
+- **Decisions**: [[decisions/drop-signal-at-ingest|Drop Signal at Ingest]], [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]], [[decisions/publish-with-tailscale-serve|Publish with Tailscale Serve]]
+- **Concepts**: [[concepts/untrusted-message-content|Untrusted Message Content]], [[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]
 - **Reference**: [[references/companion-protocol|Companion Protocol]], [[references/iphone-capture|iPhone Capture]]

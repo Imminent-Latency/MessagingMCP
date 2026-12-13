@@ -5,7 +5,7 @@ export type MessageKind = "message" | "notification";
 
 /** One normalised message or notification, whatever network it came from. */
 export interface NewMessage {
-  /** Which hub component produced it: "imessage" (chat.db reader) or "companion" (ingest endpoint). */
+  /** Which hub component produced it. Today always "companion" (the ingest endpoint). */
   source: string;
   /** Network or app it belongs to, e.g. "imessage", "sms", "rcs", "whatsapp", "com.burbn.instagram". */
   network: string;
@@ -20,6 +20,8 @@ export interface NewMessage {
   kind?: MessageKind;
   /** Unix time in milliseconds. */
   sentAt: number;
+  /** Device that forwarded it, e.g. "liam-iphone". */
+  device?: string | null;
 }
 
 export interface StoredMessage {
@@ -34,6 +36,7 @@ export interface StoredMessage {
   body: string | null;
   kind: MessageKind;
   sent_at: number;
+  device: string | null;
 }
 
 export interface ConversationSummary {
@@ -88,7 +91,12 @@ CREATE TABLE IF NOT EXISTS state (
 `;
 
 const MESSAGE_COLUMNS =
-  "id, source, network, chat_id, chat_name, sender, sender_name, is_from_me, body, kind, sent_at";
+  "id, source, network, chat_id, chat_name, sender, sender_name, is_from_me, body, kind, sent_at, device";
+
+/** Columns added after the first release. Applied in order to stores created by older versions. */
+const ADDED_COLUMNS: Array<{ name: string; ddl: string }> = [
+  { name: "device", ddl: "ALTER TABLE messages ADD COLUMN device TEXT" },
+];
 
 /** Derive a stable id for items that arrive without one (for example from a Shortcuts automation). */
 export function contentId(parts: Array<string | number | null | undefined>): string {
@@ -119,6 +127,16 @@ export class Store {
     this.db = new DatabaseSync(path);
     this.db.exec("PRAGMA busy_timeout = 5000;");
     this.db.exec(SCHEMA);
+    this.migrate();
+  }
+
+  private migrate(): void {
+    const existing = new Set(
+      (this.db.prepare("PRAGMA table_info(messages)").all() as Array<{ name: string }>).map((c) => c.name),
+    );
+    for (const column of ADDED_COLUMNS) {
+      if (!existing.has(column.name)) this.db.exec(column.ddl);
+    }
   }
 
   close(): void {
@@ -130,8 +148,8 @@ export class Store {
     const stmt = this.db.prepare(`
       INSERT OR IGNORE INTO messages
         (source, network, external_id, chat_id, chat_name, sender, sender_name,
-         is_from_me, body, kind, sent_at, ingested_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+         is_from_me, body, kind, sent_at, ingested_at, device)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const now = Date.now();
     let inserted = 0;
     this.db.exec("BEGIN");
@@ -150,6 +168,7 @@ export class Store {
           m.kind ?? "message",
           Math.trunc(m.sentAt),
           now,
+          m.device ?? null,
         );
         inserted += Number(r.changes);
       }

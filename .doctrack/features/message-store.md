@@ -5,6 +5,7 @@ doctrack_version: "4.0.0"
 files:
   - hub/src/store.ts
   - hub/test/store.test.ts
+  - hub/test/helpers.ts
 last_updated: "2026-12-12"
 status: active
 tags:
@@ -15,26 +16,27 @@ tags:
 # Message Store
 
 ## Purpose
-One local SQLite database that holds every message and notification the hub knows about, normalised across networks, with full-text search and a small key/value table for cursors. Every other feature either writes into it or reads from it.
+One local SQLite database on the VM that holds every message and notification the hub has received, normalised across apps, with full-text search and a small key/value table for cursors.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Imessage[imessage-source] -->|insertMany| Store[message-store]
-    Ingest[companion-ingest] -->|insertMany| Store
+    Ingest[companion-ingest] -->|insertMany| Store[message-store]
     Store -->|queries| Mcp[mcp-server]
-    class Imessage,Ingest,Store,Mcp internal-link;
+    class Ingest,Store,Mcp internal-link;
 ```
 
-- `messages` table, unique on source plus external id, so re-inserting is a no-op ([[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]]).
+- `messages` table, unique on source plus external id, so re-inserting is a no-op ([[concepts/incremental-sync-and-dedup|Incremental Sync and Dedup]]). Each row records the `device` that forwarded it.
 - `messages_fts` is an external-content FTS5 table kept in step by insert and delete triggers.
-- `state` holds cursors such as the chat.db position and Claude's read cursor.
-- WAL journal mode and a 5-second busy timeout let the daemon write while the MCP process reads.
+- `state` holds cursors, today Claude's read cursor.
+- WAL mode and a 5-second busy timeout let the HTTP listener and a stdio MCP process share the file.
+- Additive migrations: `ADDED_COLUMNS` lists columns introduced after the first release; the constructor adds any that an older store lacks, so stores from the Mac version open unchanged.
 
 ## Key Files
-- `hub/src/store.ts` — schema, the `Store` class and query helpers
-- `hub/test/store.test.ts` — dedup, search hardening, cursor behaviour (builds rows with `msg`)
+- `hub/src/store.ts` — `SCHEMA`, `MESSAGE_COLUMNS`, `ADDED_COLUMNS` and the `Store` class
+- `hub/test/store.test.ts` — dedup, search hardening, cursors, upgrading an old store (rows built with `msg`)
+- `hub/test/helpers.ts` — `tempDir` for throwaway stores
 
 ## Key Symbols
 - `Store` with `insertMany`, `newMessages`, `countNewMessages`, `recentConversations`, `conversation`, `search`, `sourceSummary`, `getState`, `setState`, `maxId`

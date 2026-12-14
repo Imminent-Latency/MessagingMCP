@@ -120,6 +120,14 @@ export function toFtsQuery(input: string): string | null {
   return terms.map((t) => `"${t}"*`).join(" ");
 }
 
+/**
+ * Networks are stored lower-cased (ingest lower-cases them), so filters are too: a caller may pass the
+ * bundle id as the app sends it, e.g. "net.whatsapp.WhatsApp".
+ */
+function normaliseNetwork(network: string): string {
+  return network.trim().toLowerCase();
+}
+
 export class Store {
   readonly db: DatabaseSync;
 
@@ -201,7 +209,7 @@ export class Store {
     let where = "id > ? AND is_from_me = 0";
     if (network) {
       where += " AND network = ?";
-      params.push(network);
+      params.push(normaliseNetwork(network));
     }
     params.push(limit);
     return this.db
@@ -214,7 +222,7 @@ export class Store {
     let where = "id > ? AND is_from_me = 0";
     if (network) {
       where += " AND network = ?";
-      params.push(network);
+      params.push(normaliseNetwork(network));
     }
     const row = this.db.prepare(`SELECT COUNT(*) AS n FROM messages WHERE ${where}`).get(...params) as {
       n: number;
@@ -232,7 +240,7 @@ export class Store {
     let where = "";
     if (network) {
       where = "WHERE network = ?";
-      params.push(network);
+      params.push(normaliseNetwork(network));
     }
     params.push(limit);
     return this.db
@@ -254,7 +262,7 @@ export class Store {
 
   /** Messages of one conversation, newest `limit` returned oldest first. */
   conversation(network: string, chatId: string, limit: number, beforeId?: number): StoredMessage[] {
-    const params: Array<string | number> = [network, chatId];
+    const params: Array<string | number> = [normaliseNetwork(network), chatId];
     let where = "network = ? AND chat_id = ?";
     if (beforeId !== undefined) {
       where += " AND id < ?";
@@ -274,7 +282,7 @@ export class Store {
     let extra = "";
     if (network) {
       extra = "AND m.network = ?";
-      params.push(network);
+      params.push(normaliseNetwork(network));
     }
     params.push(limit);
     const cols = MESSAGE_COLUMNS.split(", ").map((c) => `m.${c}`).join(", ");

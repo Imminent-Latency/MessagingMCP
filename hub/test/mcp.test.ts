@@ -71,6 +71,16 @@ test("new messages, mark_read, conversations and search work end to end", async 
   const hits = payload(await client.callTool({ name: "search_messages", arguments: { query: "dinner" } }));
   assert.equal(hits.messages[0].from, "Alex");
 
+  // Networks are stored lower-cased; a filter written as the app sends it must still match.
+  const mixed = payload(await client.callTool({ name: "list_new_messages", arguments: { since_id: 0, network: "WhatsApp" } }));
+  assert.equal(mixed.messages.length, 1);
+  const mixedThread = payload(await client.callTool({ name: "get_conversation", arguments: { network: "iMessage", chat_id: "+1415" } }));
+  assert.equal(mixedThread.messages.length, 2);
+  const mixedConvos = payload(await client.callTool({ name: "recent_conversations", arguments: { network: "WHATSAPP" } }));
+  assert.equal(mixedConvos.conversations.length, 1);
+  const mixedHits = payload(await client.callTool({ name: "search_messages", arguments: { query: "dinner", network: "IMessage" } }));
+  assert.equal(mixedHits.messages.length, 1);
+
   await client.close();
   store.close();
 });

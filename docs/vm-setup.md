@@ -3,7 +3,7 @@
 The hub runs on a small Debian VM and is reachable only over Tailscale, over HTTPS. The iPhone
 app posts messages and notifications to it; Claude reads them through MCP. Nothing in it needs a Mac.
 
-None of these steps have been run on the real VM yet; they were checked on a generic Linux machine.
+These steps were run end to end on a Debian 13 VM (Node 22.24, Tailscale 1.106) on 2026-12-14.
 
 ## 1. Create the VM
 
@@ -31,9 +31,12 @@ logs. The name is visible, but the machine is still reachable only from your tai
 
 ## 3. Install the hub
 
+Clone the `main` branch: the repository's default branch is still `claude/mac-hub`, which has the
+old Mac hub and no `deploy/` folder.
+
 ```sh
 sudo useradd --system --home /var/lib/messagingmcp --shell /usr/sbin/nologin messagingmcp
-sudo git clone https://github.com/Imminent-Latency/MessagingMCP.git /opt/messagingmcp
+sudo git clone -b main https://github.com/Imminent-Latency/MessagingMCP.git /opt/messagingmcp
 cd /opt/messagingmcp/hub
 sudo npm ci
 sudo npm run build
@@ -58,8 +61,8 @@ tailscale serve status
 ```
 
 This makes `https://hub.<tailnet>.ts.net` forward to the hub, with a certificate Tailscale obtains and
-renews. The setting survives reboots. The first request after enabling it can take a few seconds
-while the certificate is issued. Do not use `tailscale funnel`, which would publish it to the internet.
+renews. The setting survives reboots. The first request after enabling it can take up to a minute
+while the certificate is issued (about 30 seconds on the first test VM). Do not use `tailscale funnel`, which would publish it to the internet.
 
 ## 6. Create tokens
 

@@ -130,6 +130,12 @@ Anthropic's servers, which cannot reach a tailnet-only hub, and the plan is to c
 are collected properly before considering any public endpoint. The hub may later move off the home
 network (for example to Fly) to limit the blast radius.
 
+## Optional: read bridged Matrix rooms
+
+Once a Matrix homeserver with mautrix bridges is running, log the hub in with
+`hub matrix login --homeserver <url> --user <matrix user>` and restart the service. See
+[matrix-source.md](matrix-source.md).
+
 ## 8. Check it
 
 ```sh

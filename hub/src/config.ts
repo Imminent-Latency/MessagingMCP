@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, chmodSync, readdirSync, rmSync } from "node:fs";
 import { randomBytes } from "node:crypto";
+import type { MatrixSession } from "./matrix.js";
 
 /**
  * Where the hub keeps its state. Override with MESSAGINGMCP_HOME; the systemd unit sets it to
@@ -101,4 +102,58 @@ export function ingestTokens(): Map<string, string> {
     if (value) tokens.set(device, value);
   }
   return tokens;
+}
+
+/** Where `messagingmcp matrix login` keeps the hub's Matrix session (homeserver, user, access token). */
+export function matrixSessionPath(): string {
+  return join(dataDir(), "matrix-session.json");
+}
+
+/** The saved Matrix session, or null when the hub has never logged in (the Matrix source stays off). */
+export function readMatrixSession(): MatrixSession | null {
+  const path = matrixSessionPath();
+  if (!existsSync(path)) return null;
+  const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<MatrixSession>;
+  if (!parsed.homeserver || !parsed.user_id || !parsed.access_token) {
+    throw new Error(`${path} is incomplete; log in again with: messagingmcp matrix login`);
+  }
+  return parsed as MatrixSession;
+}
+
+export function writeMatrixSession(session: MatrixSession): void {
+  const path = matrixSessionPath();
+  writeFileSync(path, JSON.stringify(session, null, 2) + "\n", { mode: 0o600 });
+  chmodSync(path, 0o600);
+}
+
+export function deleteMatrixSession(): boolean {
+  const path = matrixSessionPath();
+  if (!existsSync(path)) return false;
+  rmSync(path);
+  return true;
+}
+
+export interface MatrixSettings {
+  /** Only these networks are stored, e.g. ["discord"]. Empty: every bridged network not on the blocklist. */
+  networks: string[];
+  /** Days of history copied the first time a room is seen. */
+  backfillDays: number;
+}
+
+/**
+ * Matrix source settings from the environment:
+ *   MESSAGINGMCP_MATRIX_NETWORKS       comma-separated networks to store, e.g. "discord" (default: all bridged)
+ *   MESSAGINGMCP_MATRIX_BACKFILL_DAYS  days of history on first sight of a room (default 3, 0 for none)
+ */
+export function matrixSettings(env: NodeJS.ProcessEnv = process.env): MatrixSettings {
+  const networks = (env.MESSAGINGMCP_MATRIX_NETWORKS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const raw = env.MESSAGINGMCP_MATRIX_BACKFILL_DAYS;
+  const days = raw === undefined || raw.trim() === "" ? 3 : Number(raw);
+  if (!Number.isFinite(days) || days < 0 || days > 365) {
+    throw new Error(`MESSAGINGMCP_MATRIX_BACKFILL_DAYS must be a number of days from 0 to 365 (got "${raw}")`);
+  }
+  return { networks, backfillDays: days };
 }

@@ -6,7 +6,7 @@ files:
   - hub/src/store.ts
   - hub/test/store.test.ts
   - hub/test/helpers.ts
-last_updated: "2026-12-12"
+last_updated: "2026-12-15"
 status: active
 tags:
   - doctrack/type/feature
@@ -39,7 +39,7 @@ flowchart LR
 - `hub/test/helpers.ts` — `tempDir` for throwaway stores
 
 ## Key Symbols
-- `Store` with `insertMany`, `newMessages`, `countNewMessages`, `recentConversations`, `conversation`, `search`, `sourceSummary`, `getState`, `setState`, `maxId`
+- `Store` with `insertMany`, `newMessages`, `countNewMessages`, `recentConversations`, `conversation`, `search`, `sourceSummary`, `getState`, `setState`, `maxId`, `latestSentAt`
 - `NewMessage`, `StoredMessage`, `ConversationSummary`, `MessageKind`
 - `contentId` derives stable ids for items without one
 - `toFtsQuery` turns free text into quoted prefix terms so FTS syntax cannot be injected or break the query

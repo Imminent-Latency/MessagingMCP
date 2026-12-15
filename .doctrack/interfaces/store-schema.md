@@ -5,7 +5,7 @@ implementors:
 consumers:
   - companion-ingest
   - mcp-server
-last_updated: "2026-12-12"
+last_updated: "2026-12-15"
 status: active
 tags:
   - doctrack/type/interface
@@ -42,13 +42,15 @@ erDiagram
 
 - Unique on source and external id; times are Unix milliseconds.
 - `messages_fts` indexes body, sender name and chat name.
-- Known state key: Claude's read cursor. Stores from the Mac version also hold a chat.db cursor, now unused.
+- Sources: `companion` (ingest) and `matrix` (bridged rooms; external id is the Matrix event id, chat id the room id).
+- Known state keys: Claude's read cursor; `matrix.next_batch` (the Matrix sync position) and one `matrix.room:<room id>` per room (JSON: network or null, bridge bot, name). Stores from the Mac version also hold a chat.db cursor, now unused.
+- `latestSentAt(source, chatId)` gives the newest stored time in one conversation, used to close Matrix gaps.
 
 ## Implementors
 - [[features/message-store|Message Store]]
 
 ## Consumers
-- [[features/companion-ingest|Companion Ingest]] writes through `NewMessage`.
+- [[features/companion-ingest|Companion Ingest]] and [[features/matrix-source|Matrix Source]] write through `NewMessage`.
 - [[features/mcp-server|MCP Server]] reads `StoredMessage` and `ConversationSummary`.
 
 ## Validation rules

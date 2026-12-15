@@ -4,7 +4,7 @@ type: index
 doctrack_version: "4.0.0"
 monorepo: false
 initialized: "2026-12-12"
-last_updated: "2026-12-12"
+last_updated: "2026-12-15"
 files:
   - AGENTS.md
   - CLAUDE.md
@@ -19,7 +19,7 @@ tags:
 ---
 # MessagingMCP
 
-A hub on a Linux VM (Proxmox, reachable only over Tailscale) that receives messages and notifications from the IosMessagingHub iPhone app, keeps them in a local SQLite store and serves them to Claude over MCP, so Claude can be a single point of contact for daily messages. It is read-only towards every messaging network. Signal is excluded on purpose. All code lives in the hub folder (TypeScript, Node 22.13+, no native dependencies).
+A hub on a Linux VM (Proxmox, reachable only over Tailscale) that receives messages and notifications from the IosMessagingHub iPhone app and reads bridged Matrix rooms, keeps them in a local SQLite store and serves them to Claude over MCP, so Claude can be a single point of contact for daily messages. It is read-only towards every messaging network. Signal is excluded on purpose. All code lives in the hub folder (TypeScript, Node 22.13+, no native dependencies).
 
 The first version ran on a Mac and read iMessage from the Messages database. That source is parked on the `claude/mac-hub` branch ([[decisions/host-hub-on-linux-vm|Host the Hub on a Linux VM]]).
 
@@ -29,11 +29,14 @@ The first version ran on a Mac and read iMessage from the Messages database. Tha
 flowchart LR
     Phone[iPhone app] -->|POST /v1/ingest| Ingest[companion-ingest]
     Ingest -->|writes| Store[message-store]
+    Synapse[Matrix homeserver] -->|/sync| Matrix[matrix-source]
+    Matrix -->|writes| Store
     Claude[Claude] -->|/mcp or stdio| Mcp[mcp-server]
     Mcp -->|reads| Store
     Runtime[hub-runtime] -->|starts| Ingest
     Runtime -->|starts| Mcp
-    class Ingest,Store,Mcp,Runtime internal-link;
+    Runtime -->|starts| Matrix
+    class Ingest,Store,Mcp,Runtime,Matrix internal-link;
 ```
 
 ## Init Progress
@@ -50,6 +53,7 @@ Current phase: **complete**
 |---------|------|-------------|--------|
 | message-store | [[features/message-store|Message Store]] | SQLite store with FTS5 search, cursors and additive migrations | active |
 | companion-ingest | [[features/companion-ingest|Companion Ingest]] | HTTP listener: per-device-token ingest for the iPhone app, plus the /mcp route | active |
+| matrix-source | [[features/matrix-source|Matrix Source]] | Read-only Matrix client that syncs mautrix-bridged rooms (Discord first) into the store | active |
 | mcp-server | [[features/mcp-server|MCP Server]] | Read-only MCP tools over stdio or Streamable HTTP | active |
 | hub-runtime | [[features/hub-runtime|Hub Runtime]] | CLI, configuration and systemd deployment | active |
 
@@ -70,14 +74,17 @@ Current phase: **complete**
 
 | Source File | Feature | Component | Key symbols |
 |------------|---------|-----------|-------------|
-| hub/src/store.ts | message-store | — | `Store`, `NewMessage`, `StoredMessage`, `ConversationSummary`, `MessageKind`, `contentId`, `toFtsQuery`, `ADDED_COLUMNS`, `MESSAGE_COLUMNS`, `SCHEMA` |
+| hub/src/store.ts | message-store | — | `Store`, `latestSentAt`, `NewMessage`, `StoredMessage`, `ConversationSummary`, `MessageKind`, `contentId`, `toFtsQuery`, `ADDED_COLUMNS`, `MESSAGE_COLUMNS`, `SCHEMA` |
 | hub/src/hub-server.ts | companion-ingest | — | `createHubServer`, `HubServerOptions`, `IngestItem`, `IngestBody`, `toStoreMessages`, `isBlocked`, `parseSentAt`, `tokenMatches`, `ingestDevice`, `handleIngest`, `handleMcp`, `readJson`, `readBody`, `send` |
+| hub/src/matrix.ts | matrix-source | — | `MatrixClient`, `MatrixSource`, `MatrixSourceOptions`, `MatrixSession`, `MatrixError`, `isAuthError`, `normaliseHomeserver`, `bridgeInfo`, `BridgeInfo`, `PROTOCOL_NETWORKS`, `messageBody`, `stripReplyFallback`, `syncFilter`, `SyncStats`, `DEVICE_DISPLAY_NAME` |
 | hub/src/mcp-server.ts | mcp-server | — | `createMcpServer`, `McpOptions`, `formatMessage`, `formatConversation`, `result`, `iso`, `UNTRUSTED_NOTE`, `READ_CURSOR` |
-| hub/src/cli.ts | hub-runtime | — | `main`, `isTailscaleAddress`, `isLoopback`, `isEntryPoint`, `flag`, `option`, `log`, `HELP` |
-| hub/src/config.ts | hub-runtime | [[components/hub-runtime/configuration|Configuration]] | `dataDir`, `storePath`, `blocklist`, `newToken`, `mcpToken`, `ingestToken`, `ingestTokens`, `rotateIngestToken`, `revokeIngestToken`, `isValidDeviceName`, `ingestTokenDir`, `deviceTokenPath`, `DEVICE_NAME` |
+| hub/src/cli.ts | hub-runtime | — | `main`, `isTailscaleAddress`, `isLoopback`, `isEntryPoint`, `flag`, `option`, `log`, `HELP`, `startMatrix`, `matrixCommand`, `readSecret` |
+| hub/src/config.ts | hub-runtime | [[components/hub-runtime/configuration|Configuration]] | `dataDir`, `storePath`, `blocklist`, `newToken`, `mcpToken`, `ingestToken`, `ingestTokens`, `rotateIngestToken`, `revokeIngestToken`, `isValidDeviceName`, `ingestTokenDir`, `deviceTokenPath`, `DEVICE_NAME`, `matrixSessionPath`, `readMatrixSession`, `writeMatrixSession`, `deleteMatrixSession`, `matrixSettings`, `MatrixSettings` |
 | hub/test/helpers.ts | — | — | `tempDir` |
 | hub/test/store.test.ts | message-store | — | `msg` |
 | hub/test/hub-server.test.ts | companion-ingest | — | `withServer`, `post`, `mcpClient` |
+| hub/test/matrix.test.ts | matrix-source | — | `fakeHomeserver`, `source`, `rows`, `bridgeState`, `member`, `text` |
+| docs/matrix-source.md | matrix-source | — | — |
 | hub/test/mcp.test.ts | mcp-server | — | `connect`, `payload` |
 | hub/test/config.test.ts | hub-runtime | [[components/hub-runtime/configuration|Configuration]] | — |
 | deploy/systemd/messagingmcp.service | hub-runtime | — | — |

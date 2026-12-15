@@ -1,6 +1,6 @@
 ---
 type: guide
-last_updated: "2026-12-12"
+last_updated: "2026-12-15"
 status: active
 tags:
   - doctrack/type/guide
@@ -25,4 +25,4 @@ This rebuilds from clean, then runs Node's test runner over the compiled test fi
 - MCP: exact tool list and annotations, and end-to-end tool calls over an in-memory transport.
 
 ## Not covered
-The systemd unit and the VM setup steps have not been run on the real Proxmox VM.
+No automated test covers the systemd unit or the VM setup steps. They were run once by hand on a Debian 13 VM on 2026-12-14 (see `docs/vm-setup.md`).

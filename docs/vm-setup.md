@@ -31,8 +31,8 @@ logs. The name is visible, but the machine is still reachable only from your tai
 
 ## 3. Install the hub
 
-Clone the `main` branch: the repository's default branch is still `claude/mac-hub`, which has the
-old Mac hub and no `deploy/` folder.
+Clone the `main` branch, which is the repository's default. The old Mac hub is parked on
+`claude/mac-hub`, which has no `deploy/` folder.
 
 ```sh
 sudo useradd --system --home /var/lib/messagingmcp --shell /usr/sbin/nologin messagingmcp

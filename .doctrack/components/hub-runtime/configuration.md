@@ -4,7 +4,7 @@ type: component
 files:
   - hub/src/config.ts
   - hub/test/config.test.ts
-last_updated: "2026-12-12"
+last_updated: "2026-12-15"
 status: active
 tags:
   - doctrack/type/component
@@ -32,14 +32,17 @@ Ingest tokens, one per device, live in the ingest-tokens folder (mode 700) as on
 - `ingestTokens()` reads every file fresh, so the server applies changes without a restart.
 - Device names must match `DEVICE_NAME` (lower-case letters, digits, dot, dash, underscore, up to 64 characters), checked by `isValidDeviceName` in `deviceTokenPath`, because they become file names. `ingestTokenDir` creates the folder.
 
+The Matrix session (homeserver, user id, device id, access token) is `matrix-session.json` in the data folder, mode 600: `writeMatrixSession`, `readMatrixSession` (null when absent, an error when incomplete), `deleteMatrixSession`, `matrixSessionPath`. `matrixSettings` reads `MESSAGINGMCP_MATRIX_NETWORKS` (allowlist, lower-cased) and `MESSAGINGMCP_MATRIX_BACKFILL_DAYS` (default 3, 0 to 365).
+
 There is no environment override for ingest tokens. Rotating the MCP token means deleting its file and restarting.
 
 ## Key Symbols
 - `dataDir`, `storePath`, `blocklist`, `newToken`, `mcpToken`
 - `ingestToken`, `ingestTokens`, `rotateIngestToken`, `revokeIngestToken`, `isValidDeviceName`, `ingestTokenDir`, `deviceTokenPath`, `DEVICE_NAME`
+- `matrixSessionPath`, `readMatrixSession`, `writeMatrixSession`, `deleteMatrixSession`, `matrixSettings`, `MatrixSettings`
 
 ## Relationships
 - **Parent feature**: [[features/hub-runtime|Hub Runtime]]
-- **Used by**: [[features/companion-ingest|Companion Ingest]] (tokens, blocklist)
+- **Used by**: [[features/companion-ingest|Companion Ingest]] (tokens, blocklist), [[features/matrix-source|Matrix Source]] (session, settings, blocklist)
 - **Decision**: [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]]
-- **Tests**: hub/test/config.test.ts
+- **Tests**: hub/test/config.test.ts, hub/test/matrix.test.ts (session file, settings)

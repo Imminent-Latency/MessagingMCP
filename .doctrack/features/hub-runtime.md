@@ -9,7 +9,7 @@ files:
   - hub/tsconfig.json
   - deploy/systemd/messagingmcp.service
   - hub/test/config.test.ts
-last_updated: "2026-12-12"
+last_updated: "2026-12-15"
 status: active
 tags:
   - doctrack/type/feature
@@ -34,11 +34,13 @@ flowchart TD
 
 | Command | What it runs |
 |---------|--------------|
-| `serve` | HTTP listener with ingest and, unless disabled, `/mcp`; binds loopback by default |
+| `serve` | HTTP listener with ingest and, unless disabled, `/mcp`; binds loopback by default. With a saved Matrix session and without `--no-matrix`, `startMatrix` also runs the [[features/matrix-source|Matrix Source]] loop |
 | `mcp` | MCP server on stdio |
 | `token ingest <device>` | prints that device's ingest token, creating it on first use |
 | `token rotate` / `token revoke <device>`, `token list` | manage device tokens without a restart |
 | `token mcp` | prints Claude's token |
+| `matrix login --homeserver --user` | logs in as device `messagingmcp-hub`, password read by `readSecret` (no echo on a terminal, first line of stdin otherwise), saves the session |
+| `matrix status` / `matrix logout` | whoami plus per-network counts / ends the device session and deletes the session file (`matrixCommand`) |
 
 - `isTailscaleAddress` checks for 100.64.0.0/10 and fd7a:115c:a1e0::/48; `serve` warns when bound to anything that is neither that nor loopback (`isLoopback`).
 - Bind errors are explained: port in use, or an address that does not exist yet (Tailscale down).

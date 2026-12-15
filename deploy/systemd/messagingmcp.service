@@ -3,7 +3,7 @@
 # It listens on loopback only; `tailscale serve --bg 8765` publishes it to the tailnet over HTTPS
 # (see docs/vm-setup.md).
 [Unit]
-Description=MessagingMCP hub (ingest for the iPhone app, MCP for Claude)
+Description=MessagingMCP hub (ingest for the iPhone app, Matrix sync, MCP for Claude)
 Wants=network-online.target
 After=network-online.target
 
@@ -12,6 +12,10 @@ Type=simple
 User=messagingmcp
 Group=messagingmcp
 Environment=MESSAGINGMCP_HOME=/var/lib/messagingmcp
+# Matrix source (after `messagingmcp matrix login`, see docs/matrix-source.md). Set in a drop-in with
+# `systemctl edit messagingmcp` rather than here:
+#   Environment=MESSAGINGMCP_MATRIX_NETWORKS=discord
+#   Environment=MESSAGINGMCP_MATRIX_BACKFILL_DAYS=3
 StateDirectory=messagingmcp
 StateDirectoryMode=0700
 ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning /opt/messagingmcp/hub/dist/src/cli.js serve --host 127.0.0.1 --port 8765

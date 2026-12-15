@@ -18,8 +18,10 @@ iPhone app ──HTTPS /v1/ingest──▶ hub on Proxmox VM (tailscale serve) �
 |---|---|
 | Anything the iPhone app forwards | `POST /v1/ingest` ([contract](docs/companion-protocol.md)) |
 | SMS and iMessage via a Shortcuts automation | the same endpoint, no app needed ([recipe](docs/iphone-capture.md)) |
+| Discord and other networks bridged into Matrix by mautrix | the hub logs in to your Matrix homeserver and syncs bridged rooms ([guide](docs/matrix-source.md)) |
 
-Signal is excluded on purpose: the hub drops anything labelled as Signal.
+Signal is excluded on purpose: the hub drops anything labelled as Signal, including rooms bridged
+from Signal.
 
 The earlier Mac version, which read iMessage straight from a Mac's Messages database, has been taken
 out for now. It is preserved on the `claude/mac-hub` branch and can come back as an extra source.
@@ -30,6 +32,7 @@ out for now. It is preserved on the `claude/mac-hub` branch and can come back as
 hub/                    The hub (TypeScript, Node 22.13+, no native dependencies)
   src/store.ts          SQLite store with full-text search
   src/hub-server.ts     HTTP listener: /v1/ingest for the phone, /mcp for Claude
+  src/matrix.ts         Matrix source: syncs bridged rooms into the store (read-only)
   src/mcp-server.ts     MCP tools Claude calls
   src/config.ts         Paths, tokens, Signal blocklist
   src/cli.ts            `messagingmcp` command
@@ -39,6 +42,7 @@ docs/
   vm-setup.md           Setting up the VM, Tailscale, tokens and Claude
   companion-protocol.md The ingest API the iPhone app targets
   iphone-capture.md     What iOS allows, and ways to capture from the iPhone
+  matrix-source.md      Logging the hub in to Matrix to read bridged rooms
 .doctrack/              Knowledge graph of the codebase (Obsidian vault, maintained with doctrack)
 .agents/skills/         doctrack Agent Skill
 AGENTS.md               Instructions for coding agents (CLAUDE.md points here)
@@ -61,11 +65,13 @@ For the real deployment on Proxmox, follow [docs/vm-setup.md](docs/vm-setup.md).
 
 | Command | What it does |
 |---|---|
-| `serve [--host <addr>] [--port <n>] [--no-mcp]` | HTTP listener with `/v1/ingest` and `/mcp` on 127.0.0.1:8765; `tailscale serve` publishes it to the tailnet over HTTPS |
+| `serve [--host <addr>] [--port <n>] [--no-mcp] [--no-matrix]` | HTTP listener with `/v1/ingest` and `/mcp` on 127.0.0.1:8765; `tailscale serve` publishes it to the tailnet over HTTPS. After `matrix login`, it also syncs bridged Matrix rooms |
 | `mcp` | MCP over stdio, for clients on the VM itself or over SSH |
 | `token ingest <device>` | Print that device's ingest token, creating it on first use |
 | `token rotate <device>` / `token revoke <device>` / `token list` | Manage device tokens; changes apply without a restart |
 | `token mcp` | Print Claude's token, creating it on first use |
+| `matrix login --homeserver <url> --user <user>` | Log the hub in to Matrix as its own device; asks for the password and keeps only the access token |
+| `matrix status` / `matrix logout` | Show the Matrix login and what was copied / end the hub's device session and delete the token |
 
 Ingest tokens can only post and the MCP token can only read, so a lost phone cannot be used to read
 your messages through the hub, and revoking its token leaves other devices working. Each message is
@@ -95,6 +101,9 @@ is not built yet.
 | (ingest tokens) | one file per device in `$MESSAGINGMCP_HOME/ingest-tokens/`, managed with `token` |
 | `MESSAGINGMCP_MCP_TOKEN` | generated, stored in `$MESSAGINGMCP_HOME/mcp-token` |
 | `MESSAGINGMCP_BLOCKLIST` | extra networks to drop, comma separated (Signal is always dropped) |
+| (Matrix session) | `$MESSAGINGMCP_HOME/matrix-session.json`, mode 600, written by `matrix login` |
+| `MESSAGINGMCP_MATRIX_NETWORKS` | bridged networks to store, comma separated, e.g. `discord` (default: all) |
+| `MESSAGINGMCP_MATRIX_BACKFILL_DAYS` | days of history copied the first time a room is seen (default 3) |
 
 ## Documentation
 

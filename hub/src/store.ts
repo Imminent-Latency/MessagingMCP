@@ -5,7 +5,7 @@ export type MessageKind = "message" | "notification";
 
 /** One normalised message or notification, whatever network it came from. */
 export interface NewMessage {
-  /** Which hub component produced it. Today always "companion" (the ingest endpoint). */
+  /** Which hub component produced it: "companion" (the ingest endpoint) or "matrix" (bridged rooms). */
   source: string;
   /** Network or app it belongs to, e.g. "imessage", "sms", "rcs", "whatsapp", "com.burbn.instagram". */
   network: string;
@@ -228,6 +228,14 @@ export class Store {
       n: number;
     };
     return Number(row.n);
+  }
+
+  /** Time of the newest stored message from one source in one conversation, or null if there is none. */
+  latestSentAt(source: string, chatId: string): number | null {
+    const row = this.db
+      .prepare("SELECT MAX(sent_at) AS t FROM messages WHERE source = ? AND chat_id = ?")
+      .get(source, chatId) as { t: number | null };
+    return row.t === null ? null : Number(row.t);
   }
 
   maxId(): number {

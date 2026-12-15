@@ -4,7 +4,7 @@ implementors:
   - mcp-server
 consumers:
   - Claude
-last_updated: "2026-12-12"
+last_updated: "2026-12-14"
 status: active
 tags:
   - doctrack/type/interface
@@ -35,6 +35,8 @@ classDiagram
 | `recent_conversations` | read-only | latest activity first, max 100 |
 | `get_conversation` | read-only | oldest first; page with before_id |
 | `search_messages` | read-only | prefix match on all words, newest first |
+
+The `network` filter is case-insensitive: networks are stored lower-cased and filters are lower-cased to match, so `net.whatsapp.WhatsApp` works.
 
 Messages come back with id, network, kind, chat id and name, from (me, a name or a handle), sender handle, ISO time, via_device and body.
 

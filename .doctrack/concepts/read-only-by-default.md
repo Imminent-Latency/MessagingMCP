@@ -28,7 +28,7 @@ graph LR
 - [[features/companion-ingest|Companion Ingest]] — enforces the token split per route.
 
 ## Future sending
-Sending must keep reads as they are and add sends as a separate, normally disabled tool set: Claude drafts, the hub stores the draft, and the user confirms before anything leaves, with a recipient allowlist and rate limits. With the hub on a VM, delivery itself would go back through the phone or another device.
+Sending must keep reads as they are and add sends as a separate, normally disabled tool set: Claude drafts, the hub stores the draft, and the user confirms before anything leaves, with a recipient allowlist and rate limits. With the hub on a VM, delivery goes back through the phone or an optional connector; the proposal is in [[references/sending-design|Sending Design]].
 
 ## Key decisions
 - [[decisions/ship-read-only-first|Ship Read-Only First]]

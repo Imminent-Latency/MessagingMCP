@@ -74,7 +74,7 @@ Current phase: **complete**
 - **iPhone app contract.** The IosMessagingHub skeleton calls the MCP tools `ingest_message`, `list_pending_drafts`, `resolve_draft` and `register_device`. The hub has none of them, so the app cannot post until it uses [[interfaces/companion-ingest-api|Companion Ingest API]].
 - **Sending.** Drafts that the user approves are designed, not built ([[references/sending-design|Sending Design]]).
 - **Notification sorting.** Tagging, classifying and expiring notifications is designed, not built ([[references/notification-capture|Notification Capture]]).
-- **Agent rooms.** Planned on Matrix as a separate project, not built. No code for them belongs here ([[decisions/build-agent-rooms-on-matrix|Build Agent Rooms on Matrix]]).
+- **Agent rooms.** Built in the separate AgentRooms repository. A first version exists and is not deployed. No code for them belongs here ([[decisions/build-agent-rooms-on-matrix|Build Agent Rooms on Matrix]]).
 - **claude.ai and mobile access.** Out of scope for now: no Funnel or OAuth until message collection is proven. The hub may later move off the home network, for example to Fly.
 
 ## File Registry

@@ -137,4 +137,4 @@ As of 26 December 2026:
 | Matrix source | Built after that deployment and tested against a fake homeserver. No run against a real homeserver is recorded. |
 | iPhone app | A skeleton in the separate [IosMessagingHub](https://github.com/Imminent-Latency/IosMessagingHub) repository that builds in CI. **It cannot post to this hub yet:** it calls an `ingest_message` MCP tool, and the hub takes `POST /v1/ingest`. A Shortcuts automation can post without the app. |
 | Sending, phone approval, notification sorting | Designed, not built. |
-| Agent rooms, where agents talk to each other and to you | Planned as a separate project on the same Matrix homeserver, not built ([decision](.doctrack/decisions/build-agent-rooms-on-matrix.md)). |
+| Agent rooms, where agents talk to each other and to you | A separate project, [AgentRooms](https://github.com/Imminent-Latency/AgentRooms). A first version exists and is not deployed ([decision](.doctrack/decisions/build-agent-rooms-on-matrix.md)). |

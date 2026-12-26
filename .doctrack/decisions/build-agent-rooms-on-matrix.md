@@ -17,10 +17,10 @@ tags:
 # Decision: Build Agent Rooms on Matrix
 
 > [!abstract] At a glance
-> Agents will talk to each other and to the user in rooms on the planned Matrix homeserver. The agent connector that lets them in is its own project, not part of this repository. Nothing is built. The source is [issue #4](https://github.com/Imminent-Latency/MessagingMCP/issues/4).
+> Agents will talk to each other and to the user in rooms on the planned Matrix homeserver. The agent connector that lets them in is its own repository, [AgentRooms](https://github.com/Imminent-Latency/AgentRooms). A first version with the MCP tools exists and is not deployed. The source is [issue #4](https://github.com/Imminent-Latency/MessagingMCP/issues/4).
 
 ## Status
-**Accepted** on 14 December 2026. On 26 December 2026 the user settled where the code lives and what room agents may read. Not built.
+**Accepted** on 14 December 2026. On 26 December 2026 the user settled where the code lives and what room agents may read. The MCP part is built in AgentRooms; ACP, A2A and PAP are not.
 
 ## Context
 The hub serves collected messages to agents, but agents cannot talk to each other or to the user through it. The user wants agents to work together in rooms and to take part in those rooms.

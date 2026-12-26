@@ -8,7 +8,8 @@
 #
 # Environment:
 #   DOCTRACK_SKIP_INSTALL=1   never install, only run the checks when present
-#   DOCTRACK_VERSION=<tag>    pin a release tag (default: latest release)
+#   DOCTRACK_VERSION=<tag>    release tag to install (default: v4.4.0, the
+#                             doctrack version that generated this script)
 #   DOCTRACK_INSTALL_DIR=<d>  install directory (default: first writable of
 #                             ~/.local/bin on PATH, /usr/local/bin, ~/.local/bin)
 #   DOCTRACK_INSTALL_URL=<u>  installer script URL
@@ -31,7 +32,8 @@ on_path() {
 }
 
 install_doctrack() {
-  url="${DOCTRACK_INSTALL_URL:-https://raw.githubusercontent.com/liamstar97/doctrack/main/install.sh}"
+  url="${DOCTRACK_INSTALL_URL:-https://raw.githubusercontent.com/Imminent-Latency/doctrack/main/install.sh}"
+  version="${DOCTRACK_VERSION:-v4.4.0}"
   bin_dir="${DOCTRACK_INSTALL_DIR:-}"
   if [ -z "$bin_dir" ]; then
     if on_path "$HOME/.local/bin"; then
@@ -53,13 +55,13 @@ install_doctrack() {
   fi
 
   installer="$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/doctrack-install.$$")"
-  log "installing doctrack into $bin_dir"
+  log "installing doctrack $version into $bin_dir"
   if ! $fetch "$url" > "$installer" 2>/dev/null || [ ! -s "$installer" ]; then
     rm -f "$installer"
     log "could not download $url; install failed, skipping doctrack checks"
     return 1
   fi
-  if ! DOCTRACK_INSTALL_DIR="$bin_dir" sh "$installer" --binaries-only --no-lsp >&2; then
+  if ! DOCTRACK_VERSION="$version" DOCTRACK_INSTALL_DIR="$bin_dir" sh "$installer" --binaries-only --no-lsp >&2; then
     rm -f "$installer"
     log "install failed; skipping doctrack checks"
     return 1
@@ -84,7 +86,7 @@ if ! command -v doctrack >/dev/null 2>&1; then
   esac
 fi
 
-if [ -d .doctrack ] && command -v doctrack >/dev/null 2>&1; then
+if command -v doctrack >/dev/null 2>&1 && { [ -d .doctrack ] || DOCTRACK_ROOT="$ROOT" doctrack vault path >/dev/null 2>&1; }; then
   DOCTRACK_ROOT="$ROOT" doctrack coverage 2>/dev/null || true
 fi
 exit 0

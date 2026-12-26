@@ -7,10 +7,11 @@ Use a **depth-first, write-as-you-go, resumable** workflow so progress survives 
 1. **Check existing state:**
    - If `.claude_docs/` exists without `.doctrack/` → offer v1 migration ([migrations.md](migrations.md)).
    - If `.doctrack/_project.md` exists and `Current phase` is `complete` → ask before re-initializing; if `Current phase` is not `complete` → resume from that phase.
-2. **Check `doctrack` CLI:** Run `doctrack --version`. If missing and `cargo` is available, offer `cargo install --git https://github.com/liamstar97/doctrack doctrack` (optional — vault authoring works without it).
-3. **Create `.doctrack/` scaffold:**
+2. **Check `doctrack` CLI:** Run `doctrack --version`. If missing and `cargo` is available, offer `cargo install --git https://github.com/Imminent-Latency/doctrack doctrack` (optional — vault authoring works without it).
+3. **Choose where the vault lives:** Ask the person once: `shared` (the default) is `.doctrack/` committed for the team; `local` keeps `.doctrack/` in the repo while ignoring `.doctrack/`, `.agents/skills/doctrack/`, `.claude/skills/doctrack`, and `.claude/settings.local.json` in `.gitignore` (or `.git/info/exclude` with `--exclude`); `personal` stores the vault outside the repo. With the CLI, run `doctrack init --mode shared`, `doctrack init --mode local [--gitignore|--exclude]`, or `doctrack init --mode personal`, then use the folder `doctrack vault path` prints as the vault root for every step below. Neither `local` nor `personal` vaults install Git commit hooks or stage vault files. Without the CLI, only a shared or manually gitignored vault is possible.
+4. **Create the vault scaffold:**
    - Create `.doctrack/.obsidian/`, `features/`, `components/`, `concepts/`, `decisions/`, `interfaces/`, `guides/`, `references/`.
-   - Write `.doctrack/.gitignore`:
+   - Write `.doctrack/.gitignore` and `.doctrack/_views.base` (`doctrack init` writes both for you):
      ```gitignore
      .obsidian/workspace.json
      .obsidian/workspace-mobile.json
@@ -20,7 +21,8 @@ Use a **depth-first, write-as-you-go, resumable** workflow so progress survives 
      .obsidian/graph.json
      .cache/
      ```
-4. **Detect monorepo indicators:**
+   - After the first notes exist, run `doctrack obsidian`. It writes the map canvas, per-feature component maps, folder overviews, a folder color snippet, a bookmarks group, and `_views.base` if missing. Commit `.obsidian/bookmarks.json` and `.obsidian/snippets/`; graph colors and the snippet switch stay in the personal files above, so each person runs `doctrack obsidian` once after cloning. (`doctrack migrate --vault-only` is only needed when upgrading an older vault.)
+5. **Detect monorepo indicators:**
    - JS/TS (`workspaces` in `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `nx.json`), Rust (`[workspace]` in `Cargo.toml`), Java/Kotlin (`<modules>` in `pom.xml`, `settings.gradle*`), Go (multiple `go.mod`), `.gitmodules`, or `packages/`/`apps/`/`services/` sub-projects.
 
 ## Phase 1: Lightweight Discovery
@@ -28,7 +30,7 @@ Use a **depth-first, write-as-you-go, resumable** workflow so progress survives 
 Read build configs and directory structure only (do not read all source files yet):
 
 1. Identify modules/packages and sort by dependency order (foundations first).
-2. Import pre-existing docs (`README.md`, `docs/`, `adr/`, specs) verbatim or summarized with `original_path:` and `files:` frontmatter into `references/`. (Skip root agent instruction files `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`.)
+2. Link pre-existing docs (`README.md`, `docs/`, `adr/`, specs) from `references/`: one short note per doc with `original_path:` and `files:` frontmatter, a one-line `summary`, and the doc's path. Don't copy the doc's text into the vault, since copies drift from the original. (Skip root agent instruction files `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`.)
 3. Write initial `.doctrack/_project.md` with an `Init Progress` checkpoint table (`Current phase: **phase-1**`, modules table with `pending` status, Phase 3 checklist).
 
 ## Phase 2: Deep-Dive Modules (Depth-First, Write-As-You-Go)
@@ -50,10 +52,11 @@ Update `Current phase` to `phase-3` in `_project.md`:
 2. **Decisions (`decisions/`):** Record key technology/design choices and rejected alternatives (target ~N/3 decisions).
 3. **Interfaces (`interfaces/`):** Document inter-module APIs, shared schemas, and trait/CLI boundaries.
 4. **Guides (`guides/`):** Write procedural `development.md` / `testing.md` / `deployment.md` (`doctrack/audience/human`).
-5. **Project instruction files (`AGENTS.md` + `CLAUDE.md`):**
-   - Wrap the Doctrack section in `<!-- doctrack:start -->` and `<!-- doctrack:end -->` markers inside canonical **`AGENTS.md`** (keeping total `AGENTS.md` concise).
-   - If `CLAUDE.md` does not exist, create a 1-line `CLAUDE.md` containing `@AGENTS.md`. If both already exist, run `doctrack migrate` collision-safe logic or prepend `@AGENTS.md` without overwriting custom rules.
-6. **Optional hooks:** Run `doctrack setup-hooks auto` (or target `claude`, `gemini`, `cursor`, `codex`, `copilot`, `git`) to install coverage + note validation hooks.
+5. **Project instruction files (`AGENTS.md` + `CLAUDE.md`, `shared` mode only):**
+   - In `local` or `personal` mode, skip modifying `AGENTS.md` and `CLAUDE.md` so tracked repository instruction files stay untouched (rely on the installed skill and local hooks instead).
+   - In `shared` mode, wrap the Doctrack section in `<!-- doctrack:start -->` and `<!-- doctrack:end -->` markers inside canonical **`AGENTS.md`** (keeping total `AGENTS.md` concise).
+   - If `CLAUDE.md` does not exist in `shared` mode, create a 1-line `CLAUDE.md` containing `@AGENTS.md`. If both already exist, run `doctrack migrate` collision-safe logic or prepend `@AGENTS.md` without overwriting custom rules.
+6. **Optional hooks:** Run `doctrack setup-hooks auto` (or target `claude`, `gemini`, `cursor`, `codex`, `copilot`, `git`) to install coverage + note validation hooks. In `local` and `personal` modes, `claude` hooks are written to `.claude/settings.local.json` and `git` commit hooks are skipped.
 
 ## Phase 4: Verify Completeness
 
@@ -62,7 +65,8 @@ Update `Current phase` to `phase-4` in `_project.md`, then run:
 1. `doctrack validate --all --strict` — fix any broken file refs, broken wikilinks, missing/stray tags, or Mermaid issues.
 2. `doctrack coverage` and `doctrack refresh` — confirm 0 undocumented code files and `"All documentation is up to date."`
 3. Check graph density (0 orphan notes, strong cross-type links between features, concepts, decisions, and interfaces).
-4. Set `Current phase: **complete**` in `_project.md`.
+4. `doctrack obsidian` — refresh the map canvas and folder overviews so they include every note.
+5. Set `Current phase: **complete**` in `_project.md`.
 
 ## Monorepo Layout
 

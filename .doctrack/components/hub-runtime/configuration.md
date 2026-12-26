@@ -1,15 +1,23 @@
 ---
-feature: hub-runtime
+feature: "[[features/hub-runtime]]"
 type: component
 files:
   - hub/src/config.ts
   - hub/test/config.test.ts
-last_updated: "2026-12-15"
+last_updated: "2026-12-26"
 status: active
 tags:
   - doctrack/type/component
   - doctrack/status/active
   - doctrack/audience/agent
+used_by:
+  - "[[features/companion-ingest|Companion Ingest]]"
+  - "[[features/matrix-source|Matrix Source]]"
+related:
+  - "[[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]]"
+aliases:
+  - "Configuration"
+summary: "Resolves every path and secret the hub uses, and manages the per-device ingest tokens."
 ---
 # Configuration
 
@@ -42,7 +50,5 @@ There is no environment override for ingest tokens. Rotating the MCP token means
 - `matrixSessionPath`, `readMatrixSession`, `writeMatrixSession`, `deleteMatrixSession`, `matrixSettings`, `MatrixSettings`
 
 ## Relationships
-- **Parent feature**: [[features/hub-runtime|Hub Runtime]]
 - **Used by**: [[features/companion-ingest|Companion Ingest]] (tokens, blocklist), [[features/matrix-source|Matrix Source]] (session, settings, blocklist)
-- **Decision**: [[decisions/serve-mcp-over-http-with-separate-tokens|Serve MCP over HTTP with Separate Tokens]]
 - **Tests**: hub/test/config.test.ts, hub/test/matrix.test.ts (session file, settings)

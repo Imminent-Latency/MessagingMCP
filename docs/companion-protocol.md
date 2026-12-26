@@ -4,6 +4,11 @@ The IosMessagingHub iPhone app (and anything else that can see messages, such as
 automation) forwards messages and notifications to the hub with this API. This is the contract the
 app should target.
 
+**The app does not follow this contract yet.** As of 26 December 2026 the code in the IosMessagingHub
+repository sends messages by calling an MCP tool named `ingest_message`. The hub has no such tool, and
+a device's ingest token is refused on `/mcp`. The app must switch to `POST /v1/ingest` before it can
+forward anything.
+
 ## Endpoint
 
 | Method | Path | Auth | Response |
@@ -35,7 +40,7 @@ Send `Content-Type: application/json`.
 | `sender_name` | string, ≤ 512 | no | Display name. |
 | `chat_id` | string, ≤ 512 | no | Conversation id. Defaults to `sender`, then `sender_name`, then `network`. |
 | `chat_name` | string, ≤ 512 | no | Group or thread name. |
-| `sent_at` | ISO 8601 string, or Unix seconds or milliseconds | no | When it arrived on the phone. Defaults to when the hub receives it. |
+| `sent_at` | ISO 8601 string, or Unix seconds or milliseconds | no | When it arrived on the phone. Defaults to when the hub receives it. A string the hub cannot parse is not an error: the hub uses the receipt time. |
 | `device` | string, ≤ 128 | no, ignored | Accepted for compatibility. The hub takes the device name from the token, so the app need not send it. |
 
 ### Mapping a notification

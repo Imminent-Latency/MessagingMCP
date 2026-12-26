@@ -3,22 +3,16 @@ type: reference
 original_path: docs/companion-protocol.md
 files:
   - docs/companion-protocol.md
-last_updated: "2026-12-12"
+last_updated: "2026-12-26"
 status: active
 tags:
   - doctrack/type/reference
   - doctrack/status/active
   - doctrack/audience/agent
+summary: "The ingest API contract for people writing a client: fields, retries, refusals and errors."
 ---
-# Companion Protocol Reference
+# docs/companion-protocol.md
 
-Summary of `docs/companion-protocol.md`, the ingest API contract the iPhone app targets. The agent-facing contract is [[interfaces/companion-ingest-api|Companion Ingest API]].
+The ingest API contract for people writing a client: fields, retries, refusals and errors. The agent-facing summary is [[interfaces/companion-ingest-api|Companion Ingest API]].
 
-## Overview
-
-- **Endpoint**: health without auth; ingest with the device's own ingest token, which can only post. The hub records the device name from the token; the body's device field is ignored.
-- **Transport**: HTTPS to the VM's MagicDNS name via `tailscale serve`; no App Transport Security exception needed.
-- **Payload**: one item or a batch of up to 200, under 1 MB; field table, notification mapping and an example.
-- **Retries**: the app should assign an external id per item, queue while offline and retry with the same ids; duplicates count as success.
-- **Refusals**: Signal networks are dropped and counted as blocked.
-- **Errors**: what the app should do for 200, 400, 401, 413 and connection failures.
+The full document is `docs/companion-protocol.md` in the repo ([open it](../../docs/companion-protocol.md)). This note links to it instead of copying it, so it never goes out of date.

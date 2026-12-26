@@ -1,11 +1,14 @@
 ---
 type: guide
-last_updated: "2026-12-12"
+last_updated: "2026-12-26"
 status: active
 tags:
   - doctrack/type/guide
   - doctrack/status/active
   - doctrack/audience/human
+aliases:
+  - "Development Guide"
+summary: "How to install, build, test and run the hub locally against a scratch folder."
 ---
 # Development Guide
 

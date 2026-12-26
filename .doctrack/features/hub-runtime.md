@@ -1,7 +1,7 @@
 ---
 feature: hub-runtime
 type: feature
-doctrack_version: "4.0.0"
+doctrack_version: "4.1.0"
 files:
   - hub/src/cli.ts
   - hub/src/config.ts
@@ -9,12 +9,15 @@ files:
   - hub/tsconfig.json
   - deploy/systemd/messagingmcp.service
   - hub/test/config.test.ts
-last_updated: "2026-12-15"
+last_updated: "2026-12-26"
 status: active
 tags:
   - doctrack/type/feature
   - doctrack/status/active
   - doctrack/audience/agent
+aliases:
+  - "Hub Runtime"
+summary: "The messagingmcp command, its configuration, and how it runs as a service on the VM."
 ---
 # Hub Runtime
 
@@ -34,7 +37,7 @@ flowchart TD
 
 | Command | What it runs |
 |---------|--------------|
-| `serve` | HTTP listener with ingest and, unless disabled, `/mcp`; binds loopback by default. With a saved Matrix session and without `--no-matrix`, `startMatrix` also runs the [[features/matrix-source|Matrix Source]] loop |
+| `serve` | HTTP listener with ingest and, unless disabled, `/mcp`; binds loopback by default. With a saved Matrix session and without `--no-matrix`, `startMatrix` also runs the [[features/matrix-source\|Matrix Source]] loop |
 | `mcp` | MCP server on stdio |
 | `token ingest <device>` | prints that device's ingest token, creating it on first use |
 | `token rotate` / `token revoke <device>`, `token list` | manage device tokens without a restart |

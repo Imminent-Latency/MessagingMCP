@@ -1,9 +1,11 @@
 # Running the hub on a Proxmox VM
 
-The hub runs on a small Debian VM and is reachable only over Tailscale, over HTTPS. The iPhone
-app posts messages and notifications to it; Claude reads them through MCP. Nothing in it needs a Mac.
+The hub runs on a small Debian VM and is reachable only over Tailscale, over HTTPS. An iPhone posts
+messages and notifications to it, and it can copy bridged Matrix rooms. Claude and other agents read
+them through MCP. Nothing in it needs a Mac.
 
-These steps were run end to end on a Debian 13 VM (Node 22.24, Tailscale 1.106) on 2026-12-14.
+These steps were run end to end on a Debian 13 VM (Node 22.24, Tailscale 1.106) on 2026-12-14. That was
+before the Matrix source existed, so the optional Matrix step was not part of the run.
 
 ## 1. Create the VM
 
@@ -94,9 +96,22 @@ with the name of the device whose token posted it. Token changes apply on the ne
 restart. To rotate the MCP token, delete /var/lib/messagingmcp/mcp-token, restart the service, and
 run `hub token mcp` again.
 
-## 7. Connect Claude
+## 7. Connect Claude or another agent
 
-Claude must be on a machine in your tailnet.
+The agent must run on a machine in your tailnet. Any MCP client works if it supports Streamable HTTP
+and can send a header:
+
+| Setting | Value |
+|---|---|
+| URL | `https://hub.<tailnet>.ts.net/mcp` |
+| Header | `Authorization: Bearer <mcp token>` |
+| Transport | Streamable HTTP, stateless, JSON responses. The hub answers GET and DELETE on `/mcp` with 405. |
+
+A client that only launches local commands can use a stdio bridge, as Claude Desktop does below. On the
+VM itself, `hub mcp` serves the same tools on stdio.
+
+Every client uses the same MCP token and shares one read cursor. A client that calls `mark_read` moves
+the cursor for all of them.
 
 **Claude Code**:
 
@@ -148,6 +163,10 @@ list_new_messages.
 ## Updating
 
 ```sh
-cd /opt/messagingmcp && sudo git pull && cd hub && sudo npm ci && sudo npm run build
+cd /opt/messagingmcp && sudo git switch main && sudo git pull
+cd hub && sudo npm ci && sudo npm run build
 sudo systemctl restart messagingmcp
 ```
+
+`git switch main` matters for the VM set up on 14 December 2026. It was checked out on the
+`claude/vm-hub` branch, which does not have the Matrix source.

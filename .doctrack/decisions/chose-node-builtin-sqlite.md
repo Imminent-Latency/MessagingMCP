@@ -3,13 +3,16 @@ type: decision
 status: accepted
 date: "2026-12-12"
 related_features:
-  - message-store
-  - hub-runtime
+  - "[[features/message-store]]"
+  - "[[features/hub-runtime]]"
 last_updated: "2026-12-12"
 tags:
   - doctrack/type/decision
   - doctrack/status/accepted
   - doctrack/audience/agent
+aliases:
+  - "Decision: Chose Node's Built-in SQLite"
+summary: "Use the built-in node:sqlite module (Node 22.13 or later), which ships SQLite with FTS5."
 ---
 # Decision: Chose Node's Built-in SQLite
 

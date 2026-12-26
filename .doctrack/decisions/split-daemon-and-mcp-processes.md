@@ -3,13 +3,16 @@ type: decision
 status: deprecated
 date: "2026-12-12"
 related_features:
-  - hub-runtime
-  - mcp-server
+  - "[[features/hub-runtime]]"
+  - "[[features/mcp-server]]"
 last_updated: "2026-12-12"
 tags:
   - doctrack/type/decision
   - doctrack/status/deprecated
   - doctrack/audience/agent
+aliases:
+  - "Decision: Split Daemon and MCP Processes"
+summary: "A long-running daemon held Full Disk Access and polled the database; the MCP server Claude launched only read the hub's store."
 ---
 # Decision: Split Daemon and MCP Processes
 

@@ -1,8 +1,12 @@
 # Capturing messages and notifications from the iPhone
 
-The hub runs on a Linux VM, so the iPhone is now the only source: everything reaches the hub through
-the ingest API in docs/companion-protocol.md. This page covers what iOS does and does not allow.
-Nothing here has been tested on a device yet; treat the iOS details as things to verify.
+This page covers what iOS does and does not allow, and how the iPhone can feed the hub through the
+ingest API in [companion-protocol.md](companion-protocol.md). Nothing here has been tested on a device
+yet; treat the iOS details as things to verify.
+
+The iPhone is one of two sources. The hub also copies bridged Matrix rooms by itself, without the
+phone: see [matrix-source.md](matrix-source.md). The longer design for capturing and sorting every
+notification is in [notification-capture.md](notification-capture.md).
 
 (An earlier version read iMessage directly from a Mac's Messages database. It was removed for now
 and is kept on the `claude/mac-hub` branch, to be brought back if a Mac source is wanted again.)
@@ -15,16 +19,19 @@ and is kept on the `claude/mac-hub` branch, to be brought back if a Mac source i
 - **Shortcuts can react to incoming messages.** The personal automation trigger "Message" (iOS 17
   and later) fires when a message arrives in the Messages app and can run a shortcut without asking.
   That shortcut can post the message to the hub. It does not cover third-party apps.
+- **iOS 27 adds a "Notification" automation.** It is reported to run a shortcut when a notification
+  arrives from apps you pick, and to pass on the title, subtitle and body. It does cover third-party
+  apps. The reports and limits are in [notification-capture.md](notification-capture.md).
 - **Bluetooth accessories can receive every notification.** This is how smartwatches work: the
   Apple Notification Center Service (ANCS) lets a paired Bluetooth LE device subscribe to all
   notifications the phone shows, with app id, title and preview text. A small always-on device near
   the phone (Raspberry Pi, ESP32) could act as that accessory and relay notifications to the hub.
-  This is the only route found for other apps' notifications on an iPhone. The VM cannot be the
-  accessory, since it has no Bluetooth radio near the phone; whether a Mac could has not been checked.
+  The VM cannot be the accessory unless a Bluetooth dongle within range of the phone is passed
+  through to it.
 
 ## Option 1: Shortcuts automation (no code)
 
-Covers SMS and iMessage. Useful before the app exists, or alongside it.
+Covers SMS and iMessage. It needs no app, so it is the route to use until the app can post to the hub.
 
 1. Set up the hub on the VM (docs/vm-setup.md) and install Tailscale on the iPhone.
 2. On the VM, create a token for the phone: `messagingmcp token ingest liam-iphone`.
@@ -44,7 +51,10 @@ Keep the token out of shared or synced shortcuts.
 
 ## Option 2: native companion app (IosMessagingHub)
 
-A SwiftUI app adds value over Option 1 only if it does one of these:
+The app exists as a skeleton in the separate IosMessagingHub repository and builds in CI. It cannot
+post to this hub yet, because it calls an `ingest_message` MCP tool instead of `POST /v1/ingest`.
+
+It adds value over Option 1 only if it does one of these:
 
 - **Pairing and settings:** enter or scan a QR code with the hub address and token, store the
   token in the Keychain, and show whether the hub is reachable.

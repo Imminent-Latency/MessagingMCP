@@ -8,8 +8,10 @@ same tools as everything else, with `source: matrix` and the network the bridge 
 It only reads. The hub never sends, joins, leaves, reacts or edits anything in Matrix, so nothing
 ever reaches a bridge or a network from the hub. Logging in and out are the only requests that change
 your account, and they only touch the hub's own device. Sending through bridges is designed in
-`docs/sending-design.md` and `docs/bridges-plan.md` (on the `claude/sending-design` branch) and is
-not built.
+[sending-design.md](sending-design.md) and [bridges-plan.md](bridges-plan.md) and is not built.
+
+As of 26 December 2026 this source is tested against a fake homeserver only. No run against a real
+homeserver is recorded.
 
 ```
 Discord ◀── mautrix-discord ──▶ Synapse ◀── /sync over HTTPS ── hub ──▶ store ──▶ Claude (MCP)

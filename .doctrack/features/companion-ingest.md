@@ -11,6 +11,8 @@ tags:
   - doctrack/type/feature
   - doctrack/status/active
   - doctrack/audience/agent
+depends_on:
+  - "[[features/message-store]]"
 aliases:
   - "Companion Ingest"
 summary: "The hub's HTTP listener: it takes messages posted to /v1/ingest and carries the /mcp route."

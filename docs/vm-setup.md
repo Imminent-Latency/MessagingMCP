@@ -110,8 +110,9 @@ and can send a header:
 A client that only launches local commands can use a stdio bridge, as Claude Desktop does below. On the
 VM itself, `hub mcp` serves the same tools on stdio.
 
-Every client uses the same MCP token and shares one read cursor. A client that calls `mark_read` moves
-the cursor for all of them.
+HTTP clients all use the same MCP token. A stdio client uses no token: it needs access to the store file
+instead. Every client that reads the same store, over HTTP or stdio, shares one read cursor, so
+`mark_read` from one moves it for all of them.
 
 **Claude Code**:
 
@@ -163,10 +164,12 @@ list_new_messages.
 ## Updating
 
 ```sh
-cd /opt/messagingmcp && sudo git switch main && sudo git pull
-cd hub && sudo npm ci && sudo npm run build
-sudo systemctl restart messagingmcp
+cd /opt/messagingmcp && sudo git fetch origin && sudo git switch main && sudo git pull --ff-only \
+  && cd hub && sudo npm ci && sudo npm run build \
+  && sudo systemctl restart messagingmcp
 ```
+
+The steps are chained, so the service restarts only after a successful build.
 
 `git switch main` matters for the VM set up on 14 December 2026. It was checked out on the
 `claude/vm-hub` branch, which does not have the Matrix source.

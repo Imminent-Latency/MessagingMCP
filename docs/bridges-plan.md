@@ -13,8 +13,9 @@ the risk of a ban. He wants his own Matrix homeserver and mautrix bridges, with 
 A Matrix homeserver plus one mautrix bridge per network. Each bridge logs in to a network as Liam
 (like a linked device) and mirrors every chat into a Matrix room. The hub logs in to Matrix as Liam:
 
-- it **reads** every bridged chat in real time, with full text and history, not just notification
-  previews;
+- it **reads** bridged chats in real time, with full text and not just notification previews. The built
+  source skips encrypted messages and copies limited history: 3 days by default when it first sees a room,
+  and at most 10 pages of 50 events per room when it fills a gap;
 - it **sends** an approved draft by posting into that chat's room, and the bridge delivers it.
 
 ```
@@ -88,9 +89,10 @@ same power as the client token, but more setup and less portability. Keep it as 
 Either way, **the hub holds a credential that can post as Liam in every bridged chat.** The safeguards
 are:
 
-- the outbox only sends drafts with a valid approval signature from the phone's Secure Enclave key;
+- the outbox sends a draft only with a valid approval signature from the phone's Secure Enclave key, unless
+  Liam has set that network to "no phone approval" in [sending-design.md](sending-design.md);
 - the token never leaves the hub VM;
-- no MCP token can reach the outbox;
+- the read-only MCP token cannot reach the outbox. Only the separate drafts token can add to it;
 - rate limits apply to every send.
 
 Remember that the bridges themselves hold full sessions for every network.
@@ -148,8 +150,9 @@ Backups hold session secrets, so treat them as sensitive.
    - start it;
    - message its bot from Element to log in.
 5. **One at a time:** start with one network, use it for a week, then add the next.
-6. **Hub:** add the Matrix source and the bridge send route behind configuration, with a test against
-   a local Synapse in the test suite.
+6. **Hub:** log the existing Matrix source in to Synapse and check it, as in
+   [matrix-source.md](matrix-source.md). It has not run against a real homeserver yet. The bridge send route
+   comes later.
 7. **Updates:** pull new bridge images monthly. Networks change often, and stale bridges are more
    likely to be flagged.
 

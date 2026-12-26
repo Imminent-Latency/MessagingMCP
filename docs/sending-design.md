@@ -223,6 +223,17 @@ There is no approve tool, and no tool can change approval levels.
   Developer Program account. The push carries only a draft id; the app fetches the text over the
   tailnet.
 
+## Open points to settle before building
+
+A review on 26 December 2026 found these gaps. They are not decided.
+
+- **The signature does not cover the action.** Approve and reject are signed with the same key, and the signed
+  fields name only the draft. The signature should also say which of the two it is.
+- **A stored conversation is not permission to send.** Any stranger who writes creates one. The recipient
+  allowlist in `AGENTS.md` should be required as well, not offered as an alternative.
+- **"No phone approval" is unclear on the phone route.** iMessage and SMS still have to reach the app, but the
+  design only lets the app fetch drafts that await approval.
+
 ## Decisions (12 December 2026)
 
 1. **Phone route is the baseline**, for every network that has one.

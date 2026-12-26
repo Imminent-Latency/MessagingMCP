@@ -1,7 +1,7 @@
 ---
 type: interface
 implementors:
-  - companion-ingest
+  - "[[features/companion-ingest]]"
 consumers:
   - IosMessagingHub iPhone app
 last_updated: "2026-12-26"

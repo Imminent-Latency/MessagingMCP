@@ -11,6 +11,8 @@ tags:
   - doctrack/type/feature
   - doctrack/status/active
   - doctrack/audience/agent
+depends_on:
+  - "[[features/message-store]]"
 aliases:
   - "MCP Server"
 summary: "The Model Context Protocol server that gives Claude and other agents read tools over the message store."
@@ -35,7 +37,7 @@ flowchart LR
 
 - Over HTTP, the [[features/companion-ingest|hub server]] builds a fresh server and stateless transport for every POST, so no per-client state lives in the process.
 - The `mcp` CLI command serves the same tools on stdio.
-- All clients share one MCP token and one read cursor (`READ_CURSOR`, state key `claude.read_cursor`). `mark_read` from one agent hides those items from the others. An agent can pass `since_id` to keep its own position.
+- HTTP clients share one MCP token; stdio clients need access to the store file instead. All clients of one store share one read cursor (`READ_CURSOR`, state key `claude.read_cursor`). `mark_read` from one agent hides those items from the others. An agent can pass `since_id` to keep its own position.
 - Every read result is two text blocks: a fixed warning that content is third-party data, then JSON ([[concepts/untrusted-message-content|Untrusted Message Content]]). Messages include `via_device`.
 
 ## Key Files

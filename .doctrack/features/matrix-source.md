@@ -12,6 +12,8 @@ tags:
   - doctrack/type/feature
   - doctrack/status/active
   - doctrack/audience/agent
+depends_on:
+  - "[[features/message-store]]"
 aliases:
   - "Matrix Source"
 summary: "Copies messages from Matrix rooms that a mautrix bridge manages (Discord first) into the Message Store."

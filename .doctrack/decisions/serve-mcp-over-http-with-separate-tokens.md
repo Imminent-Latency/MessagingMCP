@@ -36,4 +36,4 @@ Serve MCP over Streamable HTTP at `/mcp` on the same listener as ingest, statele
 | stdio over SSH only | No HTTP MCP surface | Needs SSH keys and sudo for each client | Kept as a fallback, not the default |
 
 ## Consequences
-There is one MCP token and one ingest token per device. Rotating the MCP token means deleting its file and restarting; device tokens rotate without a restart. All MCP clients share the MCP token, so the hub cannot tell agents apart or revoke one of them alone. claude.ai and mobile still cannot connect without a public, OAuth-protected endpoint ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).
+There is one MCP token and one ingest token per device. Rotating the MCP token means deleting its file and restarting; device tokens rotate without a restart. All HTTP MCP clients share the MCP token, so the hub cannot tell agents apart or revoke one of them alone. claude.ai and mobile still cannot connect without a public, OAuth-protected endpoint ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).

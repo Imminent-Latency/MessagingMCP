@@ -1,11 +1,11 @@
 ---
 type: interface
 implementors:
-  - message-store
+  - "[[features/message-store]]"
 consumers:
-  - companion-ingest
-  - matrix-source
-  - mcp-server
+  - "[[features/companion-ingest]]"
+  - "[[features/matrix-source]]"
+  - "[[features/mcp-server]]"
 last_updated: "2026-12-26"
 status: active
 tags:

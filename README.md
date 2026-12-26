@@ -97,8 +97,9 @@ stored with the name of the device whose token posted it.
 | `get_conversation` | One thread, pageable |
 | `search_messages` | Full-text search |
 
-There is one MCP token and one read cursor. Every client that connects shares both, so when one agent
-calls `mark_read`, those items also stop showing as new for the others. An agent that needs its own
+HTTP clients share one MCP token; a stdio client needs access to the store file instead. Every client of the
+same store shares one read cursor, so when one agent calls `mark_read`, those items also stop showing as new
+for the others. An agent that needs its own
 position should pass `since_id` to `list_new_messages` and keep the returned `last_id` itself.
 
 Every read result is prefixed with a note telling the agent that message content is third-party data,

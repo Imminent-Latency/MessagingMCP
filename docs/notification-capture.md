@@ -114,6 +114,9 @@ Rules come first; a model only handles the rest.
 One-time codes are tagged important, but **redacted after a short time** (for example 10 minutes) and
 never returned in full by default, so a stored login code can't leak through an agent later.
 
+**Open point (26 December 2026):** the existing tools, including search, read the same table. Redaction would
+have to cover every tool from the moment a code arrives, and keep codes out of the search index.
+
 ## Storage
 
 Notifications stay in the existing `messages` table (`kind = notification`), with new columns added

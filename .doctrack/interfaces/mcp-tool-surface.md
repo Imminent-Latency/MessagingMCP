@@ -1,15 +1,18 @@
 ---
 type: interface
 implementors:
-  - mcp-server
+  - "[[features/mcp-server]]"
 consumers:
   - Claude
-last_updated: "2026-12-14"
+last_updated: "2026-12-26"
 status: active
 tags:
   - doctrack/type/interface
   - doctrack/status/active
   - doctrack/audience/agent
+aliases:
+  - "Interface: MCP Tool Surface"
+summary: "The six MCP tools the hub offers, their limits, and the rules every tool follows."
 ---
 # Interface: MCP Tool Surface
 
@@ -31,7 +34,7 @@ classDiagram
 |------|-------------|-------|
 | `list_sources` | read-only | counts per source and network, unread total |
 | `list_new_messages` | read-only | incoming only, oldest first, max 200 |
-| `mark_read` | non-destructive, idempotent | moves the hub cursor; clamped to max id |
+| `mark_read` | non-destructive, idempotent | moves the one cursor all clients share; ignores an id below the cursor it reads; clamped to max id. The read and write are separate, so two processes marking at once can still move it back |
 | `recent_conversations` | read-only | latest activity first, max 100 |
 | `get_conversation` | read-only | oldest first; page with before_id |
 | `search_messages` | read-only | prefix match on all words, newest first |
@@ -46,7 +49,7 @@ Transports: Streamable HTTP at `/mcp` (stateless, JSON responses, MCP token) and
 - [[features/mcp-server|MCP Server]]
 
 ## Consumers
-- Claude Code (HTTP), Claude Desktop (through the mcp-remote bridge), anything on the VM (stdio) — see [[guides/deployment|Deployment Guide]]
+- Claude Code and other MCP clients (HTTP), Claude Desktop (through the mcp-remote bridge), anything on the VM (stdio). See [[guides/deployment|Deployment Guide]].
 
 ## Validation rules
 - Every tool is closed-world (openWorldHint false).

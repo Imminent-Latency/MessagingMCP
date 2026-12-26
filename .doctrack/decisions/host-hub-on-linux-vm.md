@@ -3,14 +3,17 @@ type: decision
 status: accepted
 date: "2026-12-12"
 related_features:
-  - hub-runtime
-  - companion-ingest
-  - message-store
-last_updated: "2026-12-12"
+  - "[[features/hub-runtime]]"
+  - "[[features/companion-ingest]]"
+  - "[[features/message-store]]"
+last_updated: "2026-12-26"
 tags:
   - doctrack/type/decision
   - doctrack/status/accepted
   - doctrack/audience/agent
+aliases:
+  - "Decision: Host the Hub on a Linux VM"
+summary: "Run the hub as a systemd service on a Linux VM reachable only over Tailscale."
 ---
 # Decision: Host the Hub on a Linux VM
 
@@ -31,4 +34,4 @@ Run the hub as a systemd service on a Linux VM reachable only over Tailscale. Re
 | Run both now | Covers everything | Two deployments before either is proven | Mac source can return later as one more writer |
 
 ## Consequences
-No Full Disk Access, no macOS dependency, always-on hosting the user already runs. The phone becomes the single source, so coverage depends on what iOS lets the app see ([[references/iphone-capture|iPhone Capture]]). Supersedes [[decisions/split-daemon-and-mcp-processes|Split Daemon and MCP Processes]].
+No Full Disk Access, no macOS dependency, always-on hosting the user already runs. At the time of this decision the phone was the only source, so coverage depended on what iOS lets the app see ([[references/iphone-capture|iPhone Capture]]). Since 15 December 2026 the [[features/matrix-source|Matrix Source]] is a second source that does not need the phone. Supersedes [[decisions/split-daemon-and-mcp-processes|Split Daemon and MCP Processes]].

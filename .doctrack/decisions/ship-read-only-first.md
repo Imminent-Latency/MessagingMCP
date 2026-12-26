@@ -3,12 +3,15 @@ type: decision
 status: accepted
 date: "2026-12-12"
 related_features:
-  - mcp-server
-last_updated: "2026-12-12"
+  - "[[features/mcp-server]]"
+last_updated: "2026-12-26"
 tags:
   - doctrack/type/decision
   - doctrack/status/accepted
   - doctrack/audience/agent
+aliases:
+  - "Decision: Ship Read-Only First"
+summary: "Expose only read tools plus the local mark_read cursor."
 ---
 # Decision: Ship Read-Only First
 
@@ -29,4 +32,4 @@ Expose only read tools plus the local `mark_read` cursor. Sending is deferred un
 | Send with client-side confirmation only | Simple | Relies on the user never choosing always-allow | Confirmation must be enforced in the server |
 
 ## Consequences
-Claude can triage and summarise but cannot reply. On the VM there is no local way to send at all; future sending needs a delivery path through a device.
+Claude can triage and summarise but cannot reply. When this was decided, the VM had no way to send at all. Since the [[features/matrix-source|Matrix Source]] was added, the hub holds a Matrix token that could post in bridged rooms, so the code must keep to reading. The later design for sending is [[references/sending-design|Sending Design]].

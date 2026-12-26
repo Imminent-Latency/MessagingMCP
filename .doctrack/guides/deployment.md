@@ -1,11 +1,14 @@
 ---
 type: guide
-last_updated: "2026-12-12"
+last_updated: "2026-12-26"
 status: active
 tags:
   - doctrack/type/guide
   - doctrack/status/active
   - doctrack/audience/human
+aliases:
+  - "Deployment Guide (Proxmox VM)"
+summary: "Short version of the VM deployment: install, publish over Tailscale, hand out tokens, connect an MCP client."
 ---
 # Deployment Guide (Proxmox VM)
 
@@ -24,10 +27,10 @@ Install the unit from the deploy folder and enable it; it listens on 127.0.0.1:8
 Enable MagicDNS and HTTPS certificates for the tailnet, then run `tailscale serve --bg 8765`. The hub is then at `https://hub.<tailnet>.ts.net`, for tailnet devices only. Never use Funnel.
 
 ## 4. Hand out tokens
-Create one ingest token per device with `token ingest <device>` and put it in that device's app; revoke a lost device with `token revoke <device>`. The MCP token goes into Claude.
+Create one ingest token per device with `token ingest <device>`. On the iPhone, put it in the Shortcuts automation described in `docs/iphone-capture.md`, because the IosMessagingHub app cannot post to this hub yet. Revoke a lost device with `token revoke <device>`. The MCP token goes into Claude or another MCP client.
 
-## 5. Connect Claude
-Claude Code adds the HTTP endpoint with an Authorization header. Claude Desktop uses the mcp-remote bridge with a header file. claude.ai and mobile are not supported while the hub stays tailnet-only ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).
+## 5. Connect Claude or another agent
+Any client that supports Streamable HTTP and a custom header can connect. Claude Code adds the HTTP endpoint with an Authorization header. Claude Desktop uses the mcp-remote bridge with a header file. claude.ai and mobile are not supported while the hub stays tailnet-only ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).
 
 ## 6. Check it
 The health route returns ok; a test post appears in list_new_messages.

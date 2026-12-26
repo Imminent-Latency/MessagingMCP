@@ -1,7 +1,7 @@
 {
   "name": "messagingmcp-hub",
   "version": "0.1.0",
-  "description": "MessagingMCP hub: local message store, ingest endpoint for the iPhone app, and read-only MCP over stdio or HTTP. Runs on a Linux VM.",
+  "description": "MessagingMCP hub: local message store, ingest endpoint for the iPhone, read-only Matrix source, and read-only MCP over stdio or HTTP. Runs on a Linux VM.",
   "type": "module",
   "license": "UNLICENSED",
   "private": true,

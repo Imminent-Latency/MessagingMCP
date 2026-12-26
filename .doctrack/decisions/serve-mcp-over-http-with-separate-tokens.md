@@ -3,14 +3,17 @@ type: decision
 status: accepted
 date: "2026-12-12"
 related_features:
-  - mcp-server
-  - companion-ingest
-  - hub-runtime
-last_updated: "2026-12-12"
+  - "[[features/mcp-server]]"
+  - "[[features/companion-ingest]]"
+  - "[[features/hub-runtime]]"
+last_updated: "2026-12-26"
 tags:
   - doctrack/type/decision
   - doctrack/status/accepted
   - doctrack/audience/agent
+aliases:
+  - "Decision: Serve MCP over HTTP with Separate Tokens"
+summary: "Serve MCP over Streamable HTTP at /mcp on the same listener as ingest, stateless, with a JSON-response transport per request."
 ---
 # Decision: Serve MCP over HTTP with Separate Tokens
 
@@ -33,4 +36,4 @@ Serve MCP over Streamable HTTP at `/mcp` on the same listener as ingest, statele
 | stdio over SSH only | No HTTP MCP surface | Needs SSH keys and sudo for each client | Kept as a fallback, not the default |
 
 ## Consequences
-Two tokens to manage; rotation is delete-and-restart. claude.ai and mobile still cannot connect without a public, OAuth-protected endpoint ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).
+There is one MCP token and one ingest token per device. Rotating the MCP token means deleting its file and restarting; device tokens rotate without a restart. All HTTP MCP clients share the MCP token, so the hub cannot tell agents apart or revoke one of them alone. claude.ai and mobile still cannot connect without a public, OAuth-protected endpoint ([[concepts/tailnet-only-exposure|Tailnet-Only Exposure]]).

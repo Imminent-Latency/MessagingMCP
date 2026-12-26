@@ -1,22 +1,28 @@
 # MessagingMCP
 
-Brings your messages into one place so Claude can read them for you. The hub runs on a small Linux VM
-in your tailnet: the IosMessagingHub iPhone app forwards messages and notifications to it, it keeps
-them in a local SQLite store, and Claude reads them over MCP.
+Brings your messages into one place so Claude, or any other agent that speaks MCP, can read them for
+you. The hub runs on a small Linux VM in your tailnet. An iPhone posts messages and notifications to
+it, and it copies bridged rooms from a Matrix homeserver. It keeps everything in a local SQLite store
+and serves it over MCP.
 
-The hub is **read-only** towards every messaging network: Claude can list, search and read, but
-nothing can be sent. Sending will come later, as drafts that you confirm.
+The hub is **read-only** towards every messaging network: an agent can list, search and read, but
+nothing can be sent. Sending is designed but not built: drafts that you approve
+([docs/sending-design.md](docs/sending-design.md)).
 
 ```
-iPhone app ──HTTPS /v1/ingest──▶ hub on Proxmox VM (tailscale serve) ◀──HTTPS /mcp── Claude
-            (per-device token)   SQLite store, full-text search         (MCP token)
+iPhone ──HTTPS /v1/ingest──▶ ┌──────────────────────────────┐
+         (per-device token)  │ hub on Proxmox VM            │ ◀──HTTPS /mcp── Claude or another
+                             │ (tailscale serve)            │    (MCP token)  MCP client
+Matrix homeserver ◀──/sync── │ SQLite store, full-text      │
+ (bridged rooms)             │ search                       │
+                             └──────────────────────────────┘
 ```
 
 ## What it covers today
 
 | Source | How |
 |---|---|
-| Anything the iPhone app forwards | `POST /v1/ingest` ([contract](docs/companion-protocol.md)) |
+| Anything an HTTP client with a device token posts | `POST /v1/ingest` ([contract](docs/companion-protocol.md)). The iPhone app does not use it yet, see [Status](#status) |
 | SMS and iMessage via a Shortcuts automation | the same endpoint, no app needed ([recipe](docs/iphone-capture.md)) |
 | Discord and other networks bridged into Matrix by mautrix | the hub logs in to your Matrix homeserver and syncs bridged rooms ([guide](docs/matrix-source.md)) |
 
@@ -43,9 +49,12 @@ docs/
   companion-protocol.md The ingest API the iPhone app targets
   iphone-capture.md     What iOS allows, and ways to capture from the iPhone
   matrix-source.md      Logging the hub in to Matrix to read bridged rooms
+  sending-design.md     Design, not built: drafts, phone approval and sending
+  bridges-plan.md       Plan: the Matrix homeserver and mautrix bridges
+  notification-capture.md  Design, not built: capturing and sorting phone notifications
 .doctrack/              Knowledge graph of the codebase (Obsidian vault, maintained with doctrack)
-.agents/skills/         doctrack Agent Skill
-AGENTS.md               Instructions for coding agents (CLAUDE.md points here)
+.agents/skills/         Agent Skills: doctrack and unslop (.claude/skills links to them)
+AGENTS.md               Instructions for every coding agent (CLAUDE.md imports it)
 ```
 
 ## Quick start (development)
@@ -88,9 +97,14 @@ stored with the name of the device whose token posted it.
 | `get_conversation` | One thread, pageable |
 | `search_messages` | Full-text search |
 
-Every result is prefixed with a note telling Claude that message content is third-party data, not
-instructions. That reduces prompt-injection risk but does not remove it, which is one reason sending
-is not built yet.
+HTTP clients share one MCP token; a stdio client needs access to the store file instead. Every client of the
+same store shares one read cursor, so when one agent calls `mark_read`, those items also stop showing as new
+for the others. An agent that needs its own
+position should pass `since_id` to `list_new_messages` and keep the returned `last_id` itself.
+
+Every read result is prefixed with a note telling the agent that message content is third-party data,
+not instructions. That reduces prompt-injection risk but does not remove it, which is one reason
+sending is not built yet.
 
 ## Configuration
 
@@ -108,12 +122,20 @@ is not built yet.
 ## Documentation
 
 Architecture, design decisions and contracts live in `.doctrack/`, a knowledge graph maintained with
-[doctrack](https://github.com/liamstar97/doctrack). Start at `.doctrack/_project.md`, or open the
-folder as a vault in Obsidian to browse the graph. Coding agents follow `AGENTS.md`, which tells them
-to update the vault after code changes. With the `doctrack` CLI installed, `doctrack coverage` and
-`doctrack validate --all` check that the docs still match the code.
+[doctrack](https://github.com/Imminent-Latency/doctrack). Start at `.doctrack/_project.md`, or open the
+folder as a vault in Obsidian to browse the graph. The notes are plain Markdown, so an agent needs no
+extra tool to read them. Coding agents follow `AGENTS.md`, which lists every document and tells them to
+update the vault after code changes. With the `doctrack` CLI installed, `doctrack coverage` and
+`doctrack validate --all` check file references and links in the vault.
 
 ## Status
 
-Tested on Linux, including MCP over HTTP end to end. Not yet deployed on the Proxmox VM, and the
-iPhone app does not exist yet.
+As of 26 December 2026:
+
+| Part | State |
+|---|---|
+| Ingest, store and MCP | Built. Deployed to a Debian 13 VM on 14 December 2026 at commit `df52467`. |
+| Matrix source | Built after that deployment and tested against a fake homeserver. No run against a real homeserver is recorded. |
+| iPhone app | A skeleton in the separate [IosMessagingHub](https://github.com/Imminent-Latency/IosMessagingHub) repository that builds in CI. **It cannot post to this hub yet:** it calls an `ingest_message` MCP tool, and the hub takes `POST /v1/ingest`. A Shortcuts automation can post without the app. |
+| Sending, phone approval, notification sorting | Designed, not built. |
+| Agent rooms, where agents talk to each other and to you | A separate project, [AgentRooms](https://github.com/Imminent-Latency/AgentRooms). A first version exists and is not deployed ([decision](.doctrack/decisions/build-agent-rooms-on-matrix.md)). |

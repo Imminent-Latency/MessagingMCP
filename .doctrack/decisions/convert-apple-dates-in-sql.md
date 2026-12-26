@@ -3,12 +3,15 @@ type: decision
 status: deprecated
 date: "2026-12-12"
 related_features:
-  - message-store
+  - "[[features/message-store]]"
 last_updated: "2026-12-12"
 tags:
   - doctrack/type/decision
   - doctrack/status/deprecated
   - doctrack/audience/agent
+aliases:
+  - "Decision: Convert Apple Dates in SQL"
+summary: "The reader converted dates to milliseconds inside SQLite before they reached JavaScript."
 ---
 # Decision: Convert Apple Dates in SQL
 

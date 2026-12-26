@@ -3,14 +3,17 @@ type: decision
 status: accepted
 date: "2026-12-12"
 related_features:
-  - hub-runtime
-  - companion-ingest
-  - mcp-server
+  - "[[features/hub-runtime]]"
+  - "[[features/companion-ingest]]"
+  - "[[features/mcp-server]]"
 last_updated: "2026-12-12"
 tags:
   - doctrack/type/decision
   - doctrack/status/accepted
   - doctrack/audience/agent
+aliases:
+  - "Decision: Publish with Tailscale Serve"
+summary: "Bind the hub to loopback and publish it with tailscale serve --bg 8765, which serves https://hub.<tailnet>.ts.net with a certificate Tailscale obtains and renews."
 ---
 # Decision: Publish with Tailscale Serve
 
